@@ -1,4 +1,6 @@
-﻿using DungeonHack.DataDictionaries;
+﻿using System;
+using System.Collections.Generic;
+using DungeonHack.DataDictionaries;
 using DungeonHack.DirectX;
 using DungeonHack.Entities;
 using FunAndGamesWithSharpDX.DirectX;
@@ -42,6 +44,21 @@ namespace DungeonHack.Renderers
             _shader = shader;
             _spriteTextureDictionary = spriteTextures;
             _renderer = renderer;
+        }
+
+        private static readonly Comparison<Polygon> RenderOrder = (a, b) =>
+        {
+            // Tessellated (displaced) surfaces last so the pipeline mode flips at most once per list,
+            // then texture (4 SRV binds) and finally material. All of these polygons are opaque, so draw order does not affect output.
+            var byMode = (a.PolygonType != PolygonType.Wall).CompareTo(b.PolygonType != PolygonType.Wall);
+            if (byMode != 0) return byMode;
+            var byTexture = a.TextureIndex.CompareTo(b.TextureIndex);
+            return byTexture != 0 ? byTexture : a.MaterialIndex.CompareTo(b.MaterialIndex);
+        };
+
+        public static void SortForRendering(List<Polygon> polygons)
+        {
+            polygons.Sort(RenderOrder);
         }
 
         public void UpdateFrameConstantBuffers(ICamera camera)

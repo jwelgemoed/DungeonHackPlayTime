@@ -66,10 +66,9 @@ namespace DungeonHack.OcTree
 
             foreach (var list in _renderedItems.RenderedItemLists)
             {
-                foreach (var polygon in list
-                    .OrderBy(polygon => polygon.MaterialIndex)
-                    .ThenBy(polygon => polygon.TextureIndex)
-                    .ThenBy(polygon => polygon.PolygonType))
+                PolygonRenderer.SortForRendering(list);
+
+                foreach (var polygon in list)
                 {
                     if (!_renderedPolygons.Add(polygon))
                         continue;
@@ -119,10 +118,9 @@ namespace DungeonHack.OcTree
 
             foreach (var list in _renderedItems.RenderedItemLists)
             {
-                foreach (var polygon in list
-                    .OrderBy(polygon => polygon.MaterialIndex)
-                    .ThenBy(polygon => polygon.TextureIndex)
-                    .ThenBy(polygon => polygon.PolygonType))
+                PolygonRenderer.SortForRendering(list);
+
+                foreach (var polygon in list)
                 {
                     if (!_renderedPolygons.Add(polygon))
                         continue;

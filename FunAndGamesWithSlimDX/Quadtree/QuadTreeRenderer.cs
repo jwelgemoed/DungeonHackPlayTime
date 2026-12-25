@@ -87,6 +87,8 @@ namespace DungeonHack.QuadTree
 
             foreach(var list in _renderedItems.RenderedItemLists)
             {
+                PolygonRenderer.SortForRendering(list);
+
                 foreach (var polygon in list)
                 {
                     _renderer.Render(thread, polygon, ref polygonsDrawn);
