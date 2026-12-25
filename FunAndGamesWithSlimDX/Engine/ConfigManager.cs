@@ -99,7 +99,9 @@ namespace DungeonHack.Engine
 
         public static float MaxZoomAcceleration => Settings.Default.TopdownMaxZoomAcceleration;
 
-        public static int VSync => Settings.Default.VSync;
+        // Benchmark hooks: DUNGEONHACK_SEED makes maze generation deterministic, DUNGEONHACK_NOVSYNC uncaps the frame rate.
+        public static int? BenchmarkSeed => int.TryParse(System.Environment.GetEnvironmentVariable("DUNGEONHACK_SEED"), out var seed) ? seed : (int?)null;
+        public static int VSync => System.Environment.GetEnvironmentVariable("DUNGEONHACK_NOVSYNC") != null ? 0 : Settings.Default.VSync;
 
         public static bool OcclussionCulling { get; set; } 
 

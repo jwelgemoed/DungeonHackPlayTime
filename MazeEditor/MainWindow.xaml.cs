@@ -83,7 +83,7 @@ namespace MazeEditor
         {
             _dungeon = new Dungeon(MaxMazeWidth, MaxMazeHeight);
             var dungeonView = new DungeonView(_dungeon, canvas);
-            Random randomizer = new Random((int)DateTime.UtcNow.Ticks);
+            Random randomizer = new Random(DungeonHack.Engine.ConfigManager.BenchmarkSeed ?? (int)DateTime.UtcNow.Ticks);
             canvas.Children.Clear();
             _rectangles.Clear();
 

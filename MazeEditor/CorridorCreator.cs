@@ -17,7 +17,7 @@ namespace MazeEditor
         public CorridorCreator(Dungeon dungeon)
         {
             _dungeon = dungeon;
-            _random = new Random((int)DateTime.Now.Ticks);
+            _random = new Random(DungeonHack.Engine.ConfigManager.BenchmarkSeed ?? (int)DateTime.Now.Ticks);
             _cells = new List<Tuple<int, int>>();
         }
 
