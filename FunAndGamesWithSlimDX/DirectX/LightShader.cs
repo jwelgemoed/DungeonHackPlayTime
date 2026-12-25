@@ -44,6 +44,10 @@ namespace DungeonHack.DirectX
         private ConstantBufferPerObject[] _deferredConstantBuffersPerObject;
         private SamplerState _specularMapSamplerState;
 
+        // Pipeline mode per context: -1 unknown, 0 plain triangle list (VS/PS), 1 tessellated patches (VS/HS/DS/PS).
+        private int[] _deferredPipelineMode;
+        private int _immediatePipelineMode = -1;
+
         public LightShader(Renderer renderer)
         {
             _device = renderer.Device;
@@ -90,6 +94,8 @@ namespace DungeonHack.DirectX
             _constantBufferPerFrame = new ConstantBufferPerFrame();
             _immediateConstantBufferPerObject = new ConstantBufferPerObject();
             _deferredConstantBuffersPerObject = new ConstantBufferPerObject[_deferredContexts.Length];
+            _deferredPipelineMode = new int[_deferredContexts.Length];
+            for (int i = 0; i < _deferredPipelineMode.Length; i++) _deferredPipelineMode[i] = -1;
             _deferredDiffuseResources = new ShaderResourceView[_deferredContexts.Length];
             _deferredNormalResources = new ShaderResourceView[_deferredContexts.Length];
             _deferredSpecularResources = new ShaderResourceView[_deferredContexts.Length];
@@ -115,7 +121,7 @@ namespace DungeonHack.DirectX
 
             _constantBufferPerFrame.gMaxTessDistance = 100;
             _constantBufferPerFrame.gMinTessDistance = 250;
-            _constantBufferPerFrame.gMinTessFactor = 3;
+            _constantBufferPerFrame.gMinTessFactor = 1;
             _constantBufferPerFrame.gMaxTessFactor = 27;
 
             BindDeferredContexts(_vertexShader, _pixelShader, _hullShader, _domainShader);
@@ -224,6 +230,7 @@ namespace DungeonHack.DirectX
             _deferredConstantBuffersPerObject[threadNumber] = constantBufferPerObject;
             _deferredObjectConstantBuffers[threadNumber].UpdateValue(_deferredContexts[threadNumber], constantBufferPerObject);
 
+            SetPipelineMode(_deferredContexts[threadNumber], ref _deferredPipelineMode[threadNumber], useDisplacementMap);
             SetDeferredResources(threadNumber, texture);
 
             _deferredContexts[threadNumber].DrawIndexed(indexCount, 0, 0);
@@ -248,9 +255,33 @@ namespace DungeonHack.DirectX
 
             _immediateObjectConstantBuffer.UpdateValue(_immediateContext, _immediateConstantBufferPerObject);
 
+            SetPipelineMode(_immediateContext, ref _immediatePipelineMode, true);
             SetImmediateResources(texture);
 
             _immediateContext.DrawIndexed(indexCount, 0, 0);
+        }
+
+        // Only surfaces that use displacement need the HS/DS stages; everything else takes the plain VS/PS path.
+        private void SetPipelineMode(DeviceContext context, ref int currentMode, bool tessellated)
+        {
+            int mode = tessellated ? 1 : 0;
+            if (currentMode == mode)
+                return;
+
+            if (tessellated)
+            {
+                context.InputAssembler.PrimitiveTopology = SharpDX.Direct3D.PrimitiveTopology.PatchListWith3ControlPoints;
+                context.HullShader.Set(_hullShader);
+                context.DomainShader.Set(_domainShader);
+            }
+            else
+            {
+                context.InputAssembler.PrimitiveTopology = SharpDX.Direct3D.PrimitiveTopology.TriangleList;
+                context.HullShader.Set(null);
+                context.DomainShader.Set(null);
+            }
+
+            currentMode = mode;
         }
 
         private void SetDeferredResources(int threadNumber, Texture texture)
@@ -325,6 +356,7 @@ namespace DungeonHack.DirectX
             _immediateNormalResource = null;
             _immediateSpecularResource = null;
             _immediateDisplacementResource = null;
+            _immediatePipelineMode = -1;
 
             for (int i = 0; i < _deferredContexts.Length; i++)
             {
@@ -332,6 +364,7 @@ namespace DungeonHack.DirectX
                 _deferredNormalResources[i] = null;
                 _deferredSpecularResources[i] = null;
                 _deferredDisplacementResources[i] = null;
+                _deferredPipelineMode[i] = -1;
             }
         }
 

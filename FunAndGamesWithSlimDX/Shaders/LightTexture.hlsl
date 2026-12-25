@@ -335,7 +335,7 @@ PatchTess PatchHullShader(InputPatch<VertexOutputType, 3> patch,
 	pt.EdgeTess[1] = 0.5f*(patch[2].tessFactor + patch[0].tessFactor);
 	pt.EdgeTess[2] = 0.5f*(patch[0].tessFactor + patch[1].tessFactor);
 
-	pt.InsideTess = pt.EdgeTess[0];
+	pt.InsideTess = (pt.EdgeTess[0] + pt.EdgeTess[1] + pt.EdgeTess[2]) / 3.0f;
 
 	return pt;
 }
