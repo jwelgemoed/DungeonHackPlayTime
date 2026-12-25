@@ -13,8 +13,15 @@ The most active path at the moment is the SharpDX-based shared engine in `FunAnd
 - Graphics: SharpDX Direct3D 11, SharpDX DXGI, SharpDX D3DCompiler, Direct2D/DirectWrite in selected paths
 - UI: Windows Forms and WPF
 - Geometry/assets: AssimpNet, Poly2Tri, custom mesh/sector/grid systems
-- Build style: mix of legacy non-SDK `.csproj` projects and newer SDK-style projects
-- Primary validation command used recently:
+- Build style: mix of legacy non-SDK `.csproj` projects (MSBuild + `packages.config`) and newer SDK-style projects
+- Packages: `nuget.config` points `repositoryPath` at the repo-local `packages\` folder, which is git-ignored. Restore with `nuget.exe restore DungeonHackPlayTime.sln` (or `msbuild -restore`) before the first build.
+- Full solution validation (legacy WPF/WinForms projects need Visual Studio MSBuild, not `dotnet build`):
+
+```powershell
+& "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" .\DungeonHackPlayTime.sln -restore -m
+```
+
+- Single-project validation used recently:
 
 ```powershell
 dotnet build .\MazeEditor\MazeEditor.csproj /property:GenerateFullPaths=true /consoleloggerparameters:NoSummary
@@ -27,6 +34,10 @@ dotnet build .\MazeEditor\MazeEditor.csproj -c Release /property:GenerateFullPat
 ```
 
 ## Current Build/Runtime Status
+
+All 12 projects in `DungeonHackPlayTime.sln` build in Debug with Visual Studio MSBuild after a package restore: DungeonHack, MeshCreator, MapEditor, Geometry, GameData, Poly2Tri, MazeEditor, Conway, WorldEditor, Caster, DoomCast, EyeOfTheBeholder. `DoomCast` and `EyeOfTheBeholder` target `net8.0` (they use ranges, `required` members and `ReadExactly`, which `net48` cannot compile). Release builds were only verified for `MazeEditor`/`DungeonHack` earlier.
+
+`MapEditor` previously referenced SharpDX and AssimpNet from `..\..\nugetrepositories` (outside the repo); it now uses `..\packages` like the other projects. `DungeonHack` now writes to `bin\Debug`/`bin\Release` instead of `..\..\build`.
 
 `MazeEditor` and the shared `DungeonHack` engine have been actively repaired and optimized. Both Debug and Release builds passed during the recent work, with existing warning noise in shared engine files.
 
@@ -406,21 +417,17 @@ Improvement points:
 - Decide whether to keep both Conway projects.
 - Merge lessons into one maintained simulation sample if appropriate.
 
-## Backup, MigrationBackup, and External Copies
+## Removed Backups and External Copies
 
-Paths include:
+Removed from the repository (unreferenced by the solution or any project): `Backup/` (old Poly2Tri copy), `MigrationBackup/`, the `Report*.diagsession` profiler dumps, and committed `bin/`, `obj/`, `.vs/` and `packages/` contents (now git-ignored). `nuget.exe` is git-ignored; download it from nuget.org when needed.
 
-- `Backup/Poly2Tri.csproj`
-- `MigrationBackup/...`
-- `poly2tri-cs-master/SwfTest`, `ExampleData`, `Debug`
-
-These appear to be backups, migration leftovers, or bundled third-party/example projects.
+Still present: `poly2tri-cs-master/SwfTest`, `ExampleData`, `Debug` (bundled third-party examples), `DungeonHackEditor` (not in the solution, SlimDX-based), `EyeOfTheBeholder2`, `Doom`, `FunAndGamesWithSharpDX`.
 
 Improvement points:
 
-- Keep backup/vendor/example projects out of the main solution unless actively maintained.
+- Decide whether `DungeonHackEditor`, `EyeOfTheBeholder2`, `Doom` and `FunAndGamesWithSharpDX` are obsolete.
+- `Brick-0191.png` (~59 MB) is duplicated in `FunAndGamesWithSlimDX/Resources` and `Textures`; consider Git LFS or removing one copy.
 - Add folder-level README notes for archive/vendor status.
-- Avoid spending build-fix time on inactive backups unless needed by an active project.
 
 ## Cross-Cutting Strengths
 
