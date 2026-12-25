@@ -141,6 +141,14 @@ Improvement points:
 - `LightShader` uses anisotropic (16x) samplers with unrestricted LOD, bound to explicit slots: PS `s0` diffuse, `s1` normal, `s2` specular, DS `s3` displacement.
 - Normals use a cofactor (inverse-transpose) matrix; tangents are rotated without translation and tangent `w` is the bitangent handedness. Specular exponent is `max(material.Specular.w, 1)` for all light types and ambient is added once per pixel from directional light 0.
 
+### Rendering performance notes (LightShader)
+
+- Only surfaces drawn with displacement (floors/ceilings/other non-wall polygons) use the HS/DS patch path; walls use a plain `TriangleList` VS/PS path. The pipeline mode is cached per context and reset each frame in `UpdateFrameConstantBuffers`. `InsideTess` is the average edge factor and `gMinTessFactor` is 1.
+- `cbPerObject` (b0) is just world matrix + material + blend + displacement flag, a Dynamic buffer updated with `Map(WriteDiscard)`. View and view-projection matrices live in `cbPerFrame` (b1). All matrices are uploaded untransposed and declared `row_major` in HLSL.
+- `LightEngine` tracks the number of active point/spot lights; the pixel shader loops only to `numPointLights`/`numSpotLights` from `cbPerFrame`.
+- Benchmark hooks: set `DUNGEONHACK_SEED=<int>` for a deterministic maze and `DUNGEONHACK_NOVSYNC=1` to uncap frame rate.
+- Not done: batching static geometry (every polygon owns its own vertex/index buffer, so merging needs a geometry rebuild).
+
 ## MazeEditor
 
 Path: `MazeEditor/MazeEditor.csproj`
