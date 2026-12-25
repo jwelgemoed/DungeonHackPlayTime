@@ -30,11 +30,12 @@ namespace DungeonHack.Engine
 
         public static bool FrustrumCullingEnabled => Settings.Default.FrustrumCullingEnabled;
 
+        // Root folder that contains both the "Resources" and "Shaders" folders; callers append "\Resources\..." or "\Shaders\...".
         public static string ResourcePath
         {
             get
             {
-                return ResolveResourcePath();
+                return Directory.GetParent(ResolveResourcePath().TrimEnd('\\', '/')).FullName;
             }
         }
 

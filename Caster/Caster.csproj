@@ -855,4 +855,5 @@
     <Folder Include="Doom\" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Import Project="..\FunAndGamesWithSlimDX\DungeonHack.Assets.targets" />
 </Project>

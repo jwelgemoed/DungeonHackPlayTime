@@ -240,4 +240,5 @@
   </Target>
   -->
   <Import Project="..\packages\AssimpNet.4.1.0\build\AssimpNet.targets" Condition="Exists('..\packages\AssimpNet.4.1.0\build\AssimpNet.targets')" />
+  <Import Project="..\FunAndGamesWithSlimDX\DungeonHack.Assets.targets" />
 </Project>

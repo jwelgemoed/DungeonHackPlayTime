@@ -55,7 +55,7 @@ namespace MazeEditor
             {
                 _mazeRunner?.Dispose();
                 _mazeRunner = null;
-                MessageBox.Show(this, ex.Message, "Unable to initialize dungeon runner", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, ex.ToString(), "Unable to initialize dungeon runner", MessageBoxButton.OK, MessageBoxImage.Error);
 
                 return false;
             }
