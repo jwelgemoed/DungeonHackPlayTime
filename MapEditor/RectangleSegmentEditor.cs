@@ -1,7 +1,7 @@
-﻿using FunAndGamesWithSlimDX.DirectX;
-using FunAndGamesWithSlimDX.Entities;
-using SlimDX;
-using SlimDX.Direct3D11;
+﻿using FunAndGamesWithSharpDX.DirectX;
+using FunAndGamesWithSharpDX.Entities;
+using SharpDX;
+using SharpDX.Direct3D11;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -14,14 +14,19 @@ using System.IO;
 using System.Text;
 using System.Runtime.Serialization.Formatters.Binary;
 using GameData;
+using DungeonHack.Builders;
+using DungeonHack.DirectX;
+using Point = System.Windows.Point;
+using Polygon = DungeonHack.Entities.Polygon;
+using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace MapEditor
 {
     public class RectangleSegment
     {
-        private List<Mesh> _meshList = new List<Mesh>();
+        private List<Polygon> _meshList = new List<Polygon>();
         private Device _device;
-        private IShader _shader;
+        private LightShader _shader;
 
         public float CeilingHeight { get; set; }
         public float FloorHeight { get; set; }
@@ -34,14 +39,14 @@ namespace MapEditor
 
         private float _x1,_y1,_x2,_y2;
 
-        public RectangleSegment(Device device, IShader shader)
+        public RectangleSegment(Device device, LightShader shader)
         {
             _device = device;
             _shader = shader;
             TextureRepeat = 4.0f;
         }
 
-        public List<Mesh> Meshes
+        public List<Polygon> Meshes
         {
             get
             {
@@ -190,9 +195,6 @@ namespace MapEditor
 
             for (int i = 0; i < 6; i++)
             {
-                var roomMesh = new Mesh(_device, _shader);
-                roomMesh.SetPosition(startX * scaleFactor, 0.0f, startY * scaleFactor);
-
                 normal = Vector3.Cross(vectors[(i * 4) + 1] - vectors[i * 4], vectors[(i * 4) + 2] - vectors[(i * 4) + 1]);
                 normal = Vector3.Normalize(normal);
 
@@ -232,8 +234,16 @@ namespace MapEditor
                     }
                 }
 
-                roomMesh.LoadVectorsFromModel(model, faceIndex2);
-                roomMesh.SetScaling(1, 1, 1);
+                PolygonBuilder meshBuilder = new PolygonBuilder(_device, _shader, new BufferFactory(_device));
+
+                var roomMesh = meshBuilder
+                                .New()
+                                .SetModel(model)
+                                .SetPosition(startX * scaleFactor, 0.0f, startY * scaleFactor)
+                                .SetScaling(1, 1, 1)
+                                .WithTransformToWorld()
+                                .Build();
+
                 _meshList.Add(roomMesh);
             }
         }
@@ -246,7 +256,7 @@ namespace MapEditor
         /// |--------------x--------------x---------|     = Mesh with cutting points
         /// |--------------|              |---------|     = Cut mesh - original mesh has been replaced by 2 new meshes
         /// </summary>
-        public void CutMesh(Mesh mesh, float x1, float y1, float x2, float y2)
+        public void CutMesh(Polygon mesh, float x1, float y1, float x2, float y2)
         {
             if (mesh == null)
                 throw new ArgumentNullException("mesh");
@@ -283,7 +293,7 @@ namespace MapEditor
     {
         private Canvas _canvas;
         private Device _device;
-        private IShader _shader;
+        private LightShader _shader;
         private float _midWidth;
         private float _midHeight;
         private float _gridSize;
@@ -304,10 +314,10 @@ namespace MapEditor
 
         public event MouseButtonEventHandler RectangleClicked; 
 
-        public RectangleSegmentEditor(Canvas canvase, Device device, IShader shader, float midWidth, float midHeight, float gridSize)
+        public RectangleSegmentEditor(Canvas canvase, Device device, LightShader shader, float midWidth, float midHeight, float gridSize)
         {
-            _squareBrush = new SolidColorBrush(Color.FromRgb(128, 0, 128));
-            _selectedSquareBrush = new SolidColorBrush(Color.FromRgb(128, 128, 0));
+            _squareBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 0, 128));
+            _selectedSquareBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 128, 0));
             _canvas = canvase;
             _device = device;
             _shader = shader;
@@ -387,15 +397,15 @@ namespace MapEditor
             _tempRectangle = null;
         }
 
-        public List<Tuple<Shape, Mesh>> GetMeshList()
+        public List<Tuple<Shape, Polygon>> GetMeshList()
         {
             //TODO: Change this
-            List<Tuple<Shape, Mesh>> meshList = new List<Tuple<Shape, Mesh>>();
+            List<Tuple<Shape, Polygon>> meshList = new List<Tuple<Shape, Polygon>>();
 
             foreach (var room in _roomList)
             {
                 //Roogsegment list is projected back onto old meshlist for backwards compatibility.
-                meshList.AddRange(room.Item2.Meshes.Select(x => new Tuple<Shape, Mesh>(room.Item1, x)));
+                meshList.AddRange(room.Item2.Meshes.Select(x => new Tuple<Shape, Polygon>(room.Item1, x)));
             }
 
             return meshList;
@@ -455,7 +465,7 @@ namespace MapEditor
             throw new NotImplementedException();
         }
 
-        public void EditAction(Point startPoint, float currentScale, MapData mapData)
+        public void EditAction(Point startPoint, float currentScale, GlobalMapData mapData)
         {
             throw new NotImplementedException();
         }

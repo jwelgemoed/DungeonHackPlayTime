@@ -3,13 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Shapes;
-using FunAndGamesWithSlimDX.Entities;
 using System.Windows.Controls;
 using System.Windows.Media;
-using SlimDX.Direct3D11;
-using FunAndGamesWithSlimDX.DirectX;
 using GameData;
 using System.Configuration;
+using Polygon = DungeonHack.Entities.Polygon;
 
 namespace MapEditor
 {
@@ -37,7 +35,7 @@ namespace MapEditor
             _roomLines = roomLineSegments;
         }
 
-        public void EditAction(Point startPoint, float currentScale, MapData globalMapData)
+        public void EditAction(Point startPoint, float currentScale, GlobalMapData globalMapData)
         {
             _mapData.UpdateStartPosition(new GameData.Vertex()
             {
@@ -45,7 +43,7 @@ namespace MapEditor
                 Y = (float)startPoint.Y
             });
 
-            globalMapData.AddMapData(_mapData);
+            globalMapData.AddMap(_mapData);
 
             _lineSegmentList.Clear();
             _tempLineList.Clear();
@@ -131,6 +129,7 @@ namespace MapEditor
             _mapData = new MapData();
 
             var mapSaver = new MapSaver(_mapData);
+            GameData.LineSegment.Count = 0;
 
             mapSaver.LoadData(System.IO.Path.Combine(ConfigurationManager.AppSettings["BaseSavePath"], fileName));
 
@@ -155,6 +154,7 @@ namespace MapEditor
             _mapData = new MapData();
 
             var mapSaver = new MapSaver(_mapData);
+            GameData.LineSegment.Count = 0;
 
             mapSaver.LoadData(System.IO.Path.Combine(ConfigurationManager.AppSettings["BaseSavePath"], fileName));
 
@@ -193,7 +193,7 @@ namespace MapEditor
             throw new NotImplementedException();
         }
 
-        List<Tuple<Shape, Mesh>> ISegmentEditor.GetMeshList()
+        List<Tuple<Shape, Polygon>> ISegmentEditor.GetMeshList()
         {
             throw new NotImplementedException();
         }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Import from any executable that hosts the DungeonHack engine. Copies all textures/models and
+     shaders next to the exe; the engine resolves shaders as <exe>\Shaders\*.hlsl and textures as <exe>\Resources\*. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <DungeonHackEngineDir>$(MSBuildThisFileDirectory)</DungeonHackEngineDir>
+  </PropertyGroup>
+  <Target Name="CopyDungeonHackAssets" AfterTargets="Build">
+    <ItemGroup>
+      <DhResourceFiles Include="$(DungeonHackEngineDir)Resources\**\*" />
+      <DhShaderFiles Include="$(DungeonHackEngineDir)Shaders\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DhResourceFiles)" DestinationFiles="@(DhResourceFiles->'$(OutDir)Resources\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DhShaderFiles)" DestinationFiles="@(DhShaderFiles->'$(OutDir)Shaders\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

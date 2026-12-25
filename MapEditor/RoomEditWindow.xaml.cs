@@ -1,4 +1,4 @@
-﻿using FunAndGamesWithSlimDX.Entities;
+﻿using FunAndGamesWithSharpDX.Entities;
 using log4net;
 using System;
 using System.Collections.Generic;
@@ -14,6 +14,8 @@ using System.Windows.Shapes;
 using GameData;
 using Geometry;
 using Poly2Tri;
+using Polygon = DungeonHack.Entities.Polygon;
+using FunAndGamesWithSharpDX.Engine;
 
 namespace MapEditor
 {
@@ -24,7 +26,7 @@ namespace MapEditor
     {
         private Point startPoint;
         private bool _editState = false;
-        private List<Mesh> areaList = new List<Mesh>();
+        private List<Polygon> areaList = new List<Polygon>();
         private List<Line> gridLines = new List<Line>();
         private List<System.Windows.Shapes.Polygon> areasList = new List<System.Windows.Shapes.Polygon>();
         private MapDemoRunner demo;
@@ -65,7 +67,7 @@ namespace MapEditor
                 SavePath = ConfigurationManager.AppSettings["BaseSavePath"];
                 ResourcePath = ConfigurationManager.AppSettings["ResourcePath"];
 
-                demo = new MapDemoRunner();
+                demo = new MapDemoRunner(new FunAndGamesWithSharpDX.Engine.Camera() { Height = 8.0f, RestrictMovementPlaneXZ = true });
                 demo.Initialize();
 
                 _gridBrush = new SolidColorBrush(Color.FromArgb(50, 128, 128, 0));

@@ -5,13 +5,18 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Shapes;
-using FunAndGamesWithSlimDX.Entities;
+using FunAndGamesWithSharpDX.Entities;
 using System.Windows.Media;
 using System.Windows.Controls;
-using SlimDX.Direct3D11;
-using FunAndGamesWithSlimDX.DirectX;
-using SlimDX;
+using SharpDX.Direct3D11;
+using FunAndGamesWithSharpDX.DirectX;
+using SharpDX;
 using GameData;
+using DungeonHack.Builders;
+using DungeonHack.DirectX;
+using Point = System.Windows.Point;
+using Polygon = DungeonHack.Entities.Polygon;
+using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace MapEditor
 {
@@ -19,7 +24,7 @@ namespace MapEditor
     {
         private Canvas _canvas;
         private Device _device;
-        private IShader _shader;
+        private LightShader _shader;
         private float _midWidth;
         private float _midHeight;
         private float _gridSize;
@@ -30,12 +35,12 @@ namespace MapEditor
         private Rectangle _lastRectangle;
         private List<Rectangle> _rectangleList = new List<Rectangle>();
 
-        private List<Tuple<Shape, Mesh>> _meshList = new List<Tuple<Shape, Mesh>>();
+        private List<Tuple<Shape, Polygon>> _meshList = new List<Tuple<Shape, Polygon>>();
 
-        public ObstacleSegmentEditor(Canvas canvase, Device device, IShader shader, float midWidth, float midHeight, float gridSize)
+        public ObstacleSegmentEditor(Canvas canvase, Device device, LightShader shader, float midWidth, float midHeight, float gridSize)
         {
-            _squareBrush = new SolidColorBrush(Color.FromRgb(128, 0, 128));
-            _selectedSquareBrush = new SolidColorBrush(Color.FromRgb(128, 128, 0));
+            _squareBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 0, 128));
+            _selectedSquareBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 128, 0));
             _canvas = canvase;
             _device = device;
             _shader = shader;
@@ -193,9 +198,6 @@ namespace MapEditor
 
             for (int i = 0; i < 6; i++)
             {
-                var roomMesh = new Mesh(_device, _shader);
-                roomMesh.SetPosition((float)startPoint.X * scaleFactor, 0.0f, (float)startPoint.Y * scaleFactor);
-
                 normal = Vector3.Cross(vectors[(i * 4) + 1] - vectors[i * 4], vectors[(i * 4) + 2] - vectors[(i * 4) + 1]);
                 normal = Vector3.Normalize(normal);
 
@@ -229,9 +231,16 @@ namespace MapEditor
                     }
                 }
 
-                roomMesh.LoadVectorsFromModel(model, faceIndex2);
-                roomMesh.SetScaling(1, 1, 1);
-                _meshList.Add(new Tuple<Shape, Mesh>(rect, roomMesh));
+                PolygonBuilder meshBuilder = new PolygonBuilder(_device, _shader, new BufferFactory(_device));
+                var roomMesh = meshBuilder
+                                .New()
+                                .SetModel(model)
+                                .SetPosition((float)startPoint.X * scaleFactor, 0.0f, (float)startPoint.Y * scaleFactor)
+                                .SetScaling(1, 1, 1)
+                                .WithTransformToWorld()
+                                .Build();
+
+                _meshList.Add(new Tuple<Shape, Polygon>(rect, roomMesh));
             }
         }
 
@@ -242,7 +251,7 @@ namespace MapEditor
             _tempRectangle = null;
         }
 
-        public List<Tuple<Shape, Mesh>> GetMeshList()
+        public List<Tuple<Shape, Polygon>> GetMeshList()
         {
             return _meshList;
         }
@@ -290,7 +299,7 @@ namespace MapEditor
             throw new NotImplementedException();
         }
 
-        public void EditAction(Point startPoint, float currentScale, MapData mapData)
+        public void EditAction(Point startPoint, float currentScale, GlobalMapData mapData)
         {
             throw new NotImplementedException();
         }

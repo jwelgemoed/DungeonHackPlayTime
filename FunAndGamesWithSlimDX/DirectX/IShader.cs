@@ -1,34 +1,18 @@
-﻿using FunAndGamesWithSlimDX.Entities;
-using FunAndGamesWithSlimDX.Lights;
-using SlimDX;
-using SlimDX.Direct3D11;
-using System;
+﻿using DungeonHack.Lights;
+using FunAndGamesWithSharpDX.DirectX;
+using FunAndGamesWithSharpDX.Engine;
+using FunAndGamesWithSharpDX.Entities;
+using SharpDX;
 
-namespace FunAndGamesWithSlimDX.DirectX
+namespace DungeonHack.DirectX
 {
-    public interface IShader : IDisposable
+    public interface IShader
     {
-        void Initialize(Device device);
-
-        void SetSelectedShaderEffect(Device device, string technique);
-
-        void Render(DeviceContext context, int indexCount, Matrix worldMatrix, Matrix viewMatrix,
-                                    Matrix projectionMatrix);
-
-        void Render(DeviceContext context, int indexCount, Matrix worldMatrix, Matrix viewMatrix,
-                    Matrix projectionMatrix, ShaderResourceView texture);
-
-        void Render(DeviceContext context, int indexCount, Matrix worldMatrix, Matrix viewMatrix,
-                    Matrix projectionMatrix, ShaderResourceView texture, Color4 diffuseColor,
-                    Vector3 lightDirection);
-
-        void Render(DeviceContext context, int indexCount, Matrix worldMatrix, Matrix viewMatrix,
-                           Matrix projectionMatrix, ShaderResourceView texture, Vector3 cameraPosition, Material material);
-
-        void Render(DeviceContext context, int indexCount, Matrix worldMatrix, Matrix viewMatrix,
-                    Matrix projectionMatrix, ShaderResourceView texture, Color4 diffuseColor, Color4 ambientColor,
-                    Vector3 lightDirection, Vector3 cameraPosition);
-
-        void RenderLights(DirectionalLight directionalLight, PointLight pointLight, Spotlight spotLight);
+        void Dispose();
+        void Initialize();
+        void Render(int threadNumber, int indexCount, Matrix worldMatrix, Matrix viewMatrix, Matrix viewProjectionMatrix, Texture texture, Vector3 cameraPosition, Material material, float blendAmount = 1.0f, bool useDisplacementMap = true);
+        void RenderImmediateContext(int indexCount, Matrix worldMatrix, Matrix viewMatrix, Matrix viewProjectionMatrix, Texture texture, Vector3 cameraPosition, Material material);
+        void UpdateLightsFrameConstantBuffers(DirectionalLight[] directionalLight, DungeonHack.Lights.PointLight[] pointLight, Spotlight[] spotLight, int activePointLights, int activeSpotLights);
+        void UpdateFrameConstantBuffers(ICamera camera);
     }
 }

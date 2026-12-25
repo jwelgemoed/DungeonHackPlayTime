@@ -4,6 +4,14 @@
 
 /MapEditor/obj/Debug/MapEditor_MarkupCompile.i.lref
 /.vs/DungeonHackPlayTime/v15/.suo
+.vs/
+bin/
+obj/
+/packages/
+*.diagsession
+*.diagsession.zip
+MigrationBackup/
+nuget.exe
 /FunAndGamesWithSlimDX/obj/Debug/DungeonHack.application
 /FunAndGamesWithSlimDX/obj/Debug/DungeonHack.csproj.FileListAbsolute.txt
 *.Cache
@@ -20,3 +28,12 @@
 /MeshCreator/bin/Debug
 /Project1/obj/Debug
 /GameData/obj/Debug
+/.vs/DungeonHackPlayTime/v15/Server/sqlite3
+*.opendb
+*.force
+/MazeEditor/bin/Debug/Shaders
+/.vs/DungeonHackPlayTime/v16
+*.suo
+/Caster/bin/Debug
+/.vs/DungeonHackPlayTime/DesignTimeBuild/.dtbcache.v2
+/Conway/bin/Debug

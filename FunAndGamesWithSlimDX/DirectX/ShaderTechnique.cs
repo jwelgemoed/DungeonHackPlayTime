@@ -1,8 +1,10 @@
-﻿namespace FunAndGamesWithSlimDX.DirectX
+﻿namespace FunAndGamesWithSharpDX.DirectX
 {
     public enum ShaderTechnique
     {
+        WireFrame,
         LightShader,
-        TextureShader
+        TextureShader,
+        EffectsShader
     }
 }

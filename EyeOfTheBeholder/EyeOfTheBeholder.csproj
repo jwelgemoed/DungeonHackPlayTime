@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="DataPak\EOBDATA1.PAK" />
+    <None Remove="DataPak\EOBDATA2.PAK" />
+    <None Remove="DataPak\EOBDATA3.PAK" />
+    <None Remove="DataPak\EOBDATA4.PAK" />
+    <None Remove="DataPak\EOBDATA5.PAK" />
+    <None Remove="DataPak\EOBDATA6.PAK" />
+    <None Remove="DataPak\EYE.PAK" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="DataPak\EOBDATA1.PAK" />
+    <EmbeddedResource Include="DataPak\EOBDATA2.PAK" />
+    <EmbeddedResource Include="DataPak\EOBDATA3.PAK" />
+    <EmbeddedResource Include="DataPak\EOBDATA4.PAK" />
+    <EmbeddedResource Include="DataPak\EOBDATA5.PAK" />
+    <EmbeddedResource Include="DataPak\EOBDATA6.PAK" />
+    <EmbeddedResource Include="DataPak\EYE.PAK" />
+  </ItemGroup>
+
+</Project>

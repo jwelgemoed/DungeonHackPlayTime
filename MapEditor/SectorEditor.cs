@@ -1,22 +1,26 @@
-﻿using SlimDX;
+﻿using SharpDX;
 using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using FunAndGamesWithSlimDX.Entities;
+using FunAndGamesWithSharpDX.Entities;
 using System.Collections.Generic;
 using System;
-using SlimDX.Direct3D11;
+using SharpDX.Direct3D11;
 using System.Windows.Input;
-using FunAndGamesWithSlimDX.DirectX;
+using FunAndGamesWithSharpDX.DirectX;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
 using System.Windows.Markup;
 using System.Xml;
 using System.Configuration;
 using GameData;
+using DungeonHack.Builders;
+using DungeonHack.DirectX;
+using Point = System.Windows.Point;
+using Polygon = DungeonHack.Entities.Polygon;
 
 namespace MapEditor
 {
@@ -30,9 +34,9 @@ namespace MapEditor
         private Brush _sectorBrush;
         private List<Tuple<Line, GameData.LineSegment>> lineList = new List<Tuple<Line, GameData.LineSegment>>();
         private List<Tuple<Line, GameData.LineSegment>> currentSectorLineList = new List<Tuple<Line, GameData.LineSegment>>();
-        private List<Tuple<Shape, Mesh>> meshList = new List<Tuple<Shape, Mesh>>();
+        private List<Tuple<Shape, Polygon>> meshList = new List<Tuple<Shape, Polygon>>();
         private Device _device;
-        private IShader _shader;
+        private LightShader _shader;
         private float _midWidth;
         private float _midHeight;
         private float _gridSize;
@@ -72,11 +76,11 @@ namespace MapEditor
             }
         }
 
-        public SectorEditor(Canvas canvas, Device device, IShader shader, float midWidth, float midHeight, float gridSize, GameData.MapData mapData)
+        public SectorEditor(Canvas canvas, Device device, LightShader shader, float midWidth, float midHeight, float gridSize, GameData.MapData mapData)
         {
-            _lineBrush = new SolidColorBrush(Color.FromRgb(0, 128, 128));
-            _selectedLineBrush = new SolidColorBrush(Color.FromRgb(128, 0, 0));
-            _sectorBrush = new SolidColorBrush(Color.FromRgb(255, 255, 0));
+            _lineBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0, 128, 128));
+            _selectedLineBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 0, 0));
+            _sectorBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 255, 0));
             _canvas = canvas;
             _device = device;
             _shader = shader;
@@ -86,10 +90,10 @@ namespace MapEditor
             MapData = mapData;
         }
 
-        public SectorEditor(Canvas canvas, Device device, IShader shader, float midWidth, float midHeight, float gridSize)
+        public SectorEditor(Canvas canvas, Device device, LightShader shader, float midWidth, float midHeight, float gridSize)
         {
-            _lineBrush = new SolidColorBrush(Color.FromRgb(0, 128, 128));
-            _selectedLineBrush = new SolidColorBrush(Color.FromRgb(128, 0, 0));
+            _lineBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0, 128, 128));
+            _selectedLineBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 0, 0));
             _canvas = canvas;
             _device = device;
             _shader = shader;
@@ -99,7 +103,7 @@ namespace MapEditor
             MapData = new MapData();
         }
 
-        public List<Tuple<Shape, Mesh>> GetMeshList()
+        public List<Tuple<Shape, Polygon>> GetMeshList()
         {
             return meshList;
         }
@@ -359,7 +363,6 @@ namespace MapEditor
             if (line == null)
                 throw new ArgumentException("Parameter shape not a line!");
 
-            Mesh roomMesh = new Mesh(_device, _shader);
             float scaleFactor = currentScale;
 
             var scaleTransform = line.LayoutTransform as ScaleTransform;
@@ -369,8 +372,6 @@ namespace MapEditor
             {
                 scaleFactor = (float)scaleTransform.ScaleX;
             }
-
-            roomMesh.SetPosition((float)startPoint.X * scaleFactor, 0.0f, (float)startPoint.Y * scaleFactor);
 
             Model[] model = new Model[6];
             Vector3[] vectors = new Vector3[4];
@@ -454,9 +455,17 @@ namespace MapEditor
             model[5].tx = 0.0f;
             model[5].ty = 1.0f;
 
-            roomMesh.LoadVectorsFromModel(model, faceIndex);
-            roomMesh.SetScaling(1, 1, 1);
-            meshList.Add(new Tuple<Shape, Mesh>(line, roomMesh));
+            PolygonBuilder meshBuilder = new PolygonBuilder(_device, _shader, new BufferFactory(_device));
+
+            var roomMesh = meshBuilder
+                           .New()
+                           .SetPosition((float)startPoint.X * scaleFactor, 0.0f, (float)startPoint.Y * scaleFactor)
+                           .SetModel(model)
+                           .SetScaling(1, 1, 1)
+                           .WithTransformToWorld()
+                           .Build();
+
+            meshList.Add(new Tuple<Shape, Polygon>(line, roomMesh));
 
             CreateNormalLine(line, normal);
         }
@@ -490,10 +499,8 @@ namespace MapEditor
             _canvas.Children.Add(normalLine);
         }
 
-        public Mesh CreateMesh(GameData.LineSegment lineSeg)
+        public Polygon CreateMesh(GameData.LineSegment lineSeg)
         {
-            Mesh roomMesh = new Mesh(_device, _shader);
-
             Model[] model = new Model[6];
             Vector3[] vectors = new Vector3[4];
 
@@ -579,9 +586,14 @@ namespace MapEditor
             model[5].tx = 0.0f;
             model[5].ty = 1.0f;
 
-            roomMesh.LoadVectorsFromModel(model, faceIndex);
-            roomMesh.SetScaling(1, 1, 1);
-            roomMesh.LoadTexture(MapData.TextureData[lineSeg.TextureId]);
+            var meshBuilder = new PolygonBuilder(_device, _shader, new BufferFactory(_device));
+            var roomMesh = meshBuilder
+                            .New()
+                            .SetModel(model)
+                            .SetScaling(1, 1, 1)
+                            .SetTextureIndex(lineSeg.TextureId)
+                            .WithTransformToWorld()
+                            .Build();
 
             return roomMesh;
         }

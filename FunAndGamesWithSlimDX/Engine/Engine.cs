@@ -1,40 +1,46 @@
-﻿using FunAndGamesWithSlimDX.DirectX;
-using FunAndGamesWithSlimDX.Entities;
-using FunAndGamesWithSlimDX.FX;
-using FunAndGamesWithSlimDX.Menus;
-using SlimDX;
-using SlimDX.Direct3D11;
-using SlimDX.DirectWrite;
-using SlimDX.DXGI;
-using SlimDX.Windows;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows.Forms;
+using DungeonHack.Automap;
+using DungeonHack.DirectX;
+using DungeonHack.Entities;
+using DungeonHack.OcclusionCulling;
+using DungeonHack.Sound;
+using FunAndGamesWithSharpDX.DirectX;
+using FunAndGamesWithSharpDX.Engine;
+using FunAndGamesWithSharpDX.Entities;
+using FunAndGamesWithSharpDX.Menus;
+using SharpDX;
+using SharpDX.Direct3D11;
+using SharpDX.DirectWrite;
+using SharpDX.DXGI;
+using SharpDX.Windows;
 
-namespace FunAndGamesWithSlimDX.Engine
+namespace DungeonHack.Engine
 {
     /// <summary>
     /// Engine class : main class responsible for doing all engine related work
     /// </summary>
-    public abstract class Engine
+    public abstract class Engine : IDisposable
     {
         protected RenderForm Form = new RenderForm();
         protected Renderer Renderer = new Renderer();
-        protected IShader Shader;
+        protected Renderer2D Renderer2D = new Renderer2D();
+        protected InteractiveEngine InteractiveEngine = new InteractiveEngine();
+        protected LightShader Shader;
         protected readonly GameTimer Timer = new GameTimer();
-        protected Camera Camera;
+        protected ICamera Camera;
+        protected SoundManager SoundManager;
         private bool _hasInitialized = false;
         protected int MouseSensitivity;
-        protected Console _console;
+        protected FunAndGamesWithSharpDX.Entities.Console _console;
         protected Frustrum _frustrum;
         protected int _meshRenderedCount = 0;
 
         static private int _frameCount = 0;
         static private float _timeElapsedForStats = 0.0f;
         static private float _timeElapsedForDisplay = 0.0f;
-
-        private long _updateTime;
-        private long _drawTime;
 
         protected Stopwatch _stopwatch = new Stopwatch();
 
@@ -45,6 +51,8 @@ namespace FunAndGamesWithSlimDX.Engine
         public event MouseEventHandler OnMouseMove;
 
         public event KeyEventHandler OnKeyDown;
+
+        private Sprite sprite;
 
         public struct FrameRateStats
         {
@@ -68,7 +76,7 @@ namespace FunAndGamesWithSlimDX.Engine
 
         public void Initialize()
         {
-            Form.StartPosition = FormStartPosition.CenterScreen;
+            Form.StartPosition = FormStartPosition.WindowsDefaultLocation;
             Form.KeyDown += HandleOptionsKeyPress;
             Form.KeyDown += OnKeyDown;
 
@@ -83,6 +91,8 @@ namespace FunAndGamesWithSlimDX.Engine
                 Form.StartPosition = FormStartPosition.CenterScreen;
             }
 
+            ConfigManager.ScreenFar = 1000;
+
             MouseSensitivity = ConfigManager.MouseSensitivity;
             Renderer.ScreenNear = ConfigManager.ScreenNear;
             Renderer.ScreenFar = ConfigManager.ScreenFar;
@@ -90,20 +100,31 @@ namespace FunAndGamesWithSlimDX.Engine
             Renderer.Height = ConfigManager.ScreenHeight;
             Renderer.Use4XMSAA = ConfigManager.Use4XMSAA;
             Renderer.FullScreen = ConfigManager.FullScreen;
-            Renderer.Initialize(Form.Handle);
+            Renderer.Initialize(Form.Handle, ConfigManager.RenderingThreadCount);
+
+            Renderer2D.Initialize(Renderer);
+
+            InteractiveEngine.Initialize(Renderer);
 
             _frustrum = new Frustrum();
 
-            Shader = new Shader(Renderer.Device);
-            Shader.Initialize(Renderer.Device);
+            Shader = new LightShader(Renderer);
+            Shader.Initialize();
 
-            SpriteRenderer.Initialize(Renderer.Device);
+            SpriteRenderer.Initialize(Renderer);
             FontRenderer.Initialize(Renderer.Device, "Arial", FontWeight.Normal, FontStyle.Normal, FontStretch.Normal, 12);
 
-            _console = new Console(null, new Vector2(Form.Width - 500, -250), new Vector2(400, 400), 100, Colors.White);
+            _console = new FunAndGamesWithSharpDX.Entities.Console(null, new Vector2(Form.Width - 300, -250),
+                new Vector2(400, 400), 100, Colors.White, Renderer2D);
 
             ApplicationStateEngine.CurrentState = ApplicationStateEnum.Normal;
             _hasInitialized = true;
+
+            sprite = new Sprite(Renderer.Device, "crate2_diffuse.png", 0, 0, 100, 100);
+
+            SoundManager = new SoundManager();
+
+            //SoundManager.Initialize(Form.Handle);
         }
 
         public virtual void Run()
@@ -113,10 +134,16 @@ namespace FunAndGamesWithSlimDX.Engine
 
             InitializeScene();
 
+            DepthBufferRenderer.Setup(Renderer);
+            
+            AutomapRenderer.Setup(Renderer, 300, 300);
+
             Timer.Start();
 
-            MessagePump.Run(Form, MainLoop);
-            
+            //SoundManager.PlayAmbient();
+
+            RenderLoop.Run(Form, MainLoop);
+
             Timer.Stop();
 
             Shutdown();
@@ -131,26 +158,81 @@ namespace FunAndGamesWithSlimDX.Engine
                     return;
 
                 case ApplicationStateEnum.Normal:
-                    Timer.Tick();
-                    _frameRateStats = CalculateFrameRateStats();
-                    Renderer.Context.ClearRenderTargetView(Renderer.RenderTarget, Colors.Black);
-                    Renderer.Context.ClearDepthStencilView(Renderer.DepthStencilView, DepthStencilClearFlags.Depth, 1.0f, 0);
-                    UpdateScene();
-                    _stopwatch.Restart();
-                    DrawScene();
-                    DisplayConsoleInformation();
-                    FontRenderer.FinalizeDraw();
-                    SpriteRenderer.FinalizeDraw();
-                    Renderer.SwapChain.Present(0, PresentFlags.None);
-                    _updateTime = _stopwatch.ElapsedTicks;
-                    _stopwatch.Stop();
+                    //Timer.Tick();
+                    //_frameCount++;
+                    //_frameRateStats = CalculateFrameRateStats();
+
+                    //Task updateTask = new Task(() => UpdateScene());
+
+                    //Task drawSceneTask = new Task(() =>
+                    {
+                        Timer.Tick();
+                        _frameCount++;
+                        _frameRateStats = CalculateFrameRateStats();
+
+                        UpdateScene();
+
+                        if (ConfigManager.OcclussionCulling)
+                        {
+                            PreRenderScene();
+                        }
+
+                        Renderer.ImmediateContext.ClearRenderTargetView(Renderer.RenderTarget, Colors.Black);
+                        Renderer.ImmediateContext.ClearDepthStencilView(Renderer.DepthStencilView, DepthStencilClearFlags.Depth, 1.0f, 0);
+
+                        _stopwatch.Restart();
+
+                        RenderWorldPass();
+                        RenderOverlayPass();
+
+                        Renderer.SwapChain.Present(ConfigManager.VSync, PresentFlags.None);
+
+                        _stopwatch.Stop();
+                    }
+                   // );
+
+                    //updateTask.Start();
+                    //drawSceneTask.Start();
+
+                    //Task.WaitAll(drawSceneTask);//updateTask, drawSceneTask);
+
                     break;
 
                 case ApplicationStateEnum.OpenSettings:
                     ShowOptionsMenu();
                     break;
+                case ApplicationStateEnum.Interactive:
+                    Timer.Tick();
+                    break;
             }
         }
+
+        private void RenderWorldPass()
+        {
+            Renderer.BeginGeometryPass();
+            DrawScene();
+        }
+
+        private void RenderOverlayPass()
+        {
+            Renderer.BeginOverlayPass();
+            DisplayConsoleInformation();
+            AutomapRenderer.RenderToScreen(Renderer2D, GetSceneMeshes(), Camera);
+
+            if (ConfigManager.DrawDepthBuffer)
+            {
+                DepthBufferRenderer.RenderToScreen(Renderer2D);
+            }
+
+            Renderer.BeginGeometryPass();
+        }
+
+        private void ShowMouseCursor()
+        {
+            Cursor.Show();
+        }
+
+        public abstract void PreRenderScene();
 
         /// <summary>
         /// Override point to render at.
@@ -171,7 +253,9 @@ namespace FunAndGamesWithSlimDX.Engine
         /// Returns meshes.
         /// </summary>
         /// <returns></returns>
-        public abstract List<Mesh> GetSceneMeshes();
+        public abstract List<Polygon> GetSceneMeshes();
+
+        public abstract RenderedItems GetRenderedItems();
 
         /// <summary>
         /// Start the engine's timer.
@@ -191,8 +275,6 @@ namespace FunAndGamesWithSlimDX.Engine
 
         public FrameRateStats CalculateFrameRateStats()
         {
-            _frameCount++;
-
             if ((Timer.TotalTime() - _timeElapsedForStats) >= 1.0f)
             {
                 _frameRateStats.FramesPerSecond = _frameCount;
@@ -216,20 +298,19 @@ namespace FunAndGamesWithSlimDX.Engine
                 Form.Text = $"FPS : {_frameRateStats.FramesPerSecond} Game Time : {(int)Timer.TotalTime()}";
                 _console.WriteLine(Form.Text);
                 _console.WriteLine("Mesh rendered : " + _meshRenderedCount + " from " + GetSceneMeshes().Count);
+                _console.WriteLine("Number of Constant Buffers : " + GlobalItemCount.ConstantBufferCount);
+                _console.WriteLine("Number of Vertex Buffers : " + GlobalItemCount.VertexBufferCount);
+                _console.WriteLine($"Camera Position: (X:{Camera.EyeAt.X};Y:{Camera.EyeAt.Y};Z:{Camera.EyeAt.Z})");
 
-                var cameraPosition = Camera.GetPosition();
-                _console.WriteLine($"Camera Position: X: {cameraPosition.X}, Y: {cameraPosition.Y}, Z: {cameraPosition.Z}");
+                //var cameraPosition = Camera.GetPosition();
+                //_console.WriteLine($"Camera Position: X: {cameraPosition.X}, Y: {cameraPosition.Y}, Z: {cameraPosition.Z}");
 
-                var lookat = Vector3.Normalize(Camera.LookAt);
-
-
+                //var lookat = Vector3.Normalize(Camera.LookAt);
                 // _console.WriteLine($"Camera Lookat: X : {lookat.X}, Y: {lookat.Y}, Z: {lookat.Z}");
 
-                var meshPosition = GetSceneMeshes()[0].VertexData[0].Position;
+                //var meshPosition = GetSceneMeshes()[0].VertexData[0].Position;
                 //_console.WriteLine($"Mesh 0 Position: X: {meshPosition.X}, Y:{meshPosition.Y}, Z: {meshPosition.Z}");
 
-                _console.WriteLine($"Update time in ticks: {_updateTime}");
-                _console.WriteLine($"Draw time in ticks: {_drawTime}");
             }
             _console.Draw();
         }
@@ -243,9 +324,25 @@ namespace FunAndGamesWithSlimDX.Engine
 
         public virtual void Shutdown()
         {
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!disposing)
+            {
+                return;
+            }
+
             SpriteRenderer.Dispose();
-            Renderer.Dispose();
-            Shader.Dispose();
+            Renderer?.Dispose();
+            Shader?.Dispose();
         }
     }
 }

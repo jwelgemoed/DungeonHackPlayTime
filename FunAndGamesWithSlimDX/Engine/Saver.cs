@@ -1,9 +1,10 @@
-﻿using FunAndGamesWithSlimDX.Entities;
+﻿using FunAndGamesWithSharpDX.Entities;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization.Formatters.Binary;
+using DungeonHack.Entities;
 
-namespace FunAndGamesWithSlimDX.Engine
+namespace FunAndGamesWithSharpDX.Engine
 {
     /// <summary>
     /// Class responsible for saving scenes/levels/objects to file.
@@ -12,7 +13,7 @@ namespace FunAndGamesWithSlimDX.Engine
     {
         private static BinaryFormatter binFormatter = new BinaryFormatter();
 
-        public static void SaveScene(string fileName, List<Mesh> scene)
+        public static void SaveScene(string fileName, List<Polygon> scene)
         {
             using (var saveFile = File.Create(fileName, 0))
             {
@@ -20,11 +21,11 @@ namespace FunAndGamesWithSlimDX.Engine
             }
         }
 
-        public static List<Mesh> LoadScene(string fileName)
+        public static List<Polygon> LoadScene(string fileName)
         {
             using (var saveFile = File.OpenRead(fileName))
             {
-                return (List<Mesh>)binFormatter.Deserialize(saveFile);
+                return (List<Polygon>)binFormatter.Deserialize(saveFile);
             }
         }
     }

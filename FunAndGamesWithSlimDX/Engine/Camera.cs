@@ -1,21 +1,19 @@
-﻿using FunAndGamesWithSlimDX.DirectX;
-using FunAndGamesWithSlimDX.Entities;
-using SlimDX;
+﻿using DungeonHack.CollisionDetection;
+using FunAndGamesWithSharpDX.DirectX;
+using FunAndGamesWithSharpDX.Entities;
+using SharpDX;
 using System;
+using DungeonHack.Engine;
 
-namespace FunAndGamesWithSlimDX.Engine
+namespace FunAndGamesWithSharpDX.Engine
 {
-    public class Camera
+    public class Camera : ICamera
     {
         private Vector3 _eyeAt;
         private Vector3 _lookAt;
         private Vector3 _up;
-        private Vector3 _right;
-        private Vector3 _forward;
         private Vector3 _startingEyeAt;
-        private Matrix? _worldMatrix;
         private Matrix? _projectionMatrix;
-        private Matrix? _orthMatrix;
 
         public float Height { get; set; }
         public float RelativeX { get; set; }
@@ -30,6 +28,17 @@ namespace FunAndGamesWithSlimDX.Engine
             }
         }
 
+        public Vector3 TopdownEyePosition
+        {
+            get
+            {
+                var eyepos = _eyeAt;
+                eyepos.Y += _topdownHeight;
+
+                return eyepos;
+            }
+        }
+
         public Vector3 LookAt
         {
             get
@@ -39,10 +48,6 @@ namespace FunAndGamesWithSlimDX.Engine
         }
 
         public MoveState PreviousMoveState { get; set; }
-
-        public bool Collided { get; set; }
-
-        public Vertex? CollidedVertex { get; set; }
 
         public bool RestrictMovementPlaneXZ { get; set; }
 
@@ -63,31 +68,37 @@ namespace FunAndGamesWithSlimDX.Engine
         private readonly float _maxUpAcceleration;
         private readonly float _downAcceleration;
         private readonly float _maxDownAcceleration;
+        private bool _topdown;
+        private readonly float _zoomInAcceleration;
+        private readonly float _zoomOutAcceleration;
+        private readonly float _maxZoomAcceleration;
 
         public float RotationSpeed { get; set; }
 
         public Matrix ViewMatrix { get; set; }
 
-        public BoundingSphere CameraSphere;
+        public Matrix FirstPersonViewMatrix { get; set; }
+
+        public BoundingSphere CameraSphere { get; set; }
 
         private bool _initialPosition = true;
 
-        private Vertex _collidedVertex;
+        private float _topdownHeight;
 
         public float FrameTime { get; set; }
 
         public float AspectRatio()
         {
-            return Renderer.Width / (float) Renderer.Height;
+            return Renderer.Width / (float)Renderer.Height;
         }
 
         public Matrix ProjectionMatrix
         {
             get
             {
-                if (!_projectionMatrix.HasValue)
+                //if (!_projectionMatrix.HasValue)
                 {
-                    const float fieldOfView = (float)Math.PI / 4.0f;
+                    float fieldOfView = (float)Math.PI / ConfigManager.FieldOfView;//4.0f;
                     _projectionMatrix = Matrix.PerspectiveFovLH(fieldOfView, AspectRatio(), Renderer.ScreenNear, Renderer.ScreenFar);
                 }
 
@@ -95,37 +106,29 @@ namespace FunAndGamesWithSlimDX.Engine
             }
         }
 
-        public Matrix WorldMatrix
+        public Matrix ViewProjectionMatrix { get; private set; }
+
+        public Matrix TopDownViewProjectionMatrix { get; private set; }
+
+        public Matrix RenderViewProjectionMatrix
         {
             get
             {
-                if (!_worldMatrix.HasValue)
+                if (_topdown)
                 {
-                    _worldMatrix = Matrix.Identity;
+                    return TopDownViewProjectionMatrix;
                 }
 
-                return _worldMatrix.Value;
+                return ViewProjectionMatrix;
             }
         }
 
-        public Matrix OrthoMatrix
-        {
-            get
-            {
-                if (!_orthMatrix.HasValue)
-                {
-                    _orthMatrix = Matrix.OrthoLH(Renderer.Width, Renderer.Height, Renderer.ScreenNear, Renderer.ScreenFar);
-                }
-
-                return _orthMatrix.Value;
-            }
-        }
+        public ICollisionDetector CollisionDetector { get; set; }
+        private bool _wallClip = true;
 
         public Camera()
         {
             _up = new Vector3(0, 1, 0);
-            _right = new Vector3(1, 0, 0);
-            _forward = new Vector3(0, 0, 1); 
             _lookAt = new Vector3(0, 0, 1);
             Speed = 2.0f;
             RotationSpeed = 45;
@@ -140,10 +143,23 @@ namespace FunAndGamesWithSlimDX.Engine
             _maxUpAcceleration = ConfigManager.MaxUpAcceleration;
             _downAcceleration = ConfigManager.DownAcceleration;
             _maxDownAcceleration = ConfigManager.MaxDownAcceleration;
+            _topdown = ConfigManager.Topdown;
+            _zoomInAcceleration = ConfigManager.ZoomInAcceleration;
+            _zoomOutAcceleration = ConfigManager.ZoomOutAcceleration;
+            _maxZoomAcceleration = ConfigManager.MaxZoomAcceleration;
+            _wallClip = ConfigManager.WallClipEnabled;
+            _topdownHeight = 1750.0f;
+        }
+
+        public void ToggleTopDownView()
+        {
+            _topdown = !_topdown;
         }
 
         public void SetPosition(float x, float y, float z)
         {
+            var direction = Vector3.Normalize(_lookAt - _eyeAt);
+
             if (_initialPosition)
             {
                 _startingEyeAt.X = x;
@@ -156,6 +172,8 @@ namespace FunAndGamesWithSlimDX.Engine
             _eyeAt.X = x;
             _eyeAt.Y = y;
             _eyeAt.Z = z;
+
+            _lookAt = _eyeAt + direction;
         }
 
         public Vector3 GetPosition()
@@ -174,39 +192,22 @@ namespace FunAndGamesWithSlimDX.Engine
         public void Move(MoveState moveState)
         {
             var direction = Vector3.Normalize(_lookAt - _eyeAt);
+            Vector3[] invertedNormal = new Vector3[0];
 
-            if (CollidedVertex.HasValue)
+            if (!_wallClip)
             {
-                Vector3 invertedNormal = Vector3.Negate(CollidedVertex.Value.Normal);
-                MoveForward(moveState, direction, invertedNormal);
-                MoveBackward(moveState, direction, invertedNormal);
-                MoveLeft(moveState, direction, invertedNormal);
-                MoveRight(moveState, direction, invertedNormal);
-                MoveUp(moveState, direction, invertedNormal);
-                MoveDown(moveState, direction, invertedNormal);
-            }
-            else //Don't handle collisions
-            {
-                MoveForward(moveState, direction, null);
-                MoveBackward(moveState, direction, null);
-                MoveLeft(moveState, direction, null);
-                MoveRight(moveState, direction, null);
-                MoveUp(moveState, direction, null);
-                MoveDown(moveState, direction, null);
-
-                Collided = false;
+                invertedNormal = CollisionDetector.HasCollided();
             }
 
-            CollidedVertex = null;
-
-            if (RestrictMovementPlaneXZ)
-            {
-                _eyeAt.Y = _startingEyeAt.Y;
-            }
-
+            MoveForward(moveState, direction, invertedNormal);
+            MoveBackward(moveState, direction, invertedNormal);
+            MoveLeft(moveState, direction, invertedNormal);
+            MoveRight(moveState, direction, invertedNormal);
+            MoveUp(moveState, direction, invertedNormal);
+            MoveDown(moveState, direction, invertedNormal);
         }
 
-        private void MoveRight(MoveState moveState, Vector3 direction, Vector3? invertedNormal)
+        private void MoveRight(MoveState moveState, Vector3 direction, Vector3[] normals)
         {
             if (moveState.MoveRight)
             {
@@ -220,15 +221,14 @@ namespace FunAndGamesWithSlimDX.Engine
                 direction = Vector3.Cross(direction, _up);
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, false);
                 }
 
                 if (RestrictMovementPlaneXZ)
                     direction.Y = 0.0f;
+
                 _eyeAt -= direction * _rightSpeed;
                 _lookAt -= direction * _rightSpeed;
             }
@@ -244,11 +244,9 @@ namespace FunAndGamesWithSlimDX.Engine
                 direction = Vector3.Cross(direction, _up);
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, false);
                 }
 
                 if (RestrictMovementPlaneXZ)
@@ -258,7 +256,29 @@ namespace FunAndGamesWithSlimDX.Engine
             }
         }
 
-        private void MoveLeft(MoveState moveState, Vector3 direction, Vector3? invertedNormal)
+        private static Vector3 GetDirectionAfterCollision(Vector3 direction, Vector3[] normals, bool invertNormal = false)
+        {
+            Vector3 invertedNormal = new Vector3(0, 0, 0);
+
+            if (invertNormal)
+            {
+                foreach (var normal in normals)
+                {
+                    invertedNormal -= normal * (direction * normal).Length();
+                }
+            }
+            else
+            {
+                foreach (var normal in normals)
+                {
+                    invertedNormal += normal * (direction * normal).Length();
+                }
+            }
+
+            return direction - invertedNormal;
+        }
+
+        private void MoveLeft(MoveState moveState, Vector3 direction, Vector3[] normals)
         {
             if (moveState.MoveLeft)
             {
@@ -272,11 +292,9 @@ namespace FunAndGamesWithSlimDX.Engine
                 direction = Vector3.Cross(direction, _up);
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, true);
                 }
 
                 if (RestrictMovementPlaneXZ)
@@ -297,11 +315,9 @@ namespace FunAndGamesWithSlimDX.Engine
                 direction = Vector3.Cross(direction, _up);
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, true);
                 }
 
                 if (RestrictMovementPlaneXZ)
@@ -311,7 +327,7 @@ namespace FunAndGamesWithSlimDX.Engine
             }
         }
 
-        private void MoveBackward(MoveState moveState, Vector3 direction, Vector3? invertedNormal)
+        private void MoveBackward(MoveState moveState, Vector3 direction, Vector3[] normals)
         {
             if (moveState.MoveBackward)
             {
@@ -322,11 +338,9 @@ namespace FunAndGamesWithSlimDX.Engine
                     _backwardSpeed = FrameTime * _maxAcceleration;
                 }
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, false);
                 }
 
                 if (RestrictMovementPlaneXZ)
@@ -344,11 +358,9 @@ namespace FunAndGamesWithSlimDX.Engine
                     _backwardSpeed = 0.0f;
                 }
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, false);
                 }
 
                 if (RestrictMovementPlaneXZ)
@@ -359,7 +371,7 @@ namespace FunAndGamesWithSlimDX.Engine
             }
         }
 
-        private void MoveForward(MoveState moveState, Vector3 direction, Vector3? invertedNormal)
+        private void MoveForward(MoveState moveState, Vector3 direction, Vector3[] normals)
         {
             if (moveState.MoveForward)
             {
@@ -370,15 +382,14 @@ namespace FunAndGamesWithSlimDX.Engine
                     _forwardSpeed = FrameTime * _maxAcceleration;
                 }
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, true);
                 }
 
                 if (RestrictMovementPlaneXZ)
                     direction.Y = 0.0f;
+
                 _eyeAt += direction * _forwardSpeed;
                 _lookAt += direction * _forwardSpeed;
             }
@@ -391,21 +402,20 @@ namespace FunAndGamesWithSlimDX.Engine
                     _forwardSpeed = 0.0f;
                 }
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals, true);
                 }
 
                 if (RestrictMovementPlaneXZ)
                     direction.Y = 0.0f;
+
                 _eyeAt += direction * _forwardSpeed;
                 _lookAt += direction * _forwardSpeed;
             }
         }
 
-        public void MoveUp(MoveState moveState, Vector3 direction, Vector3? invertedNormal)
+        public void MoveUp(MoveState moveState, Vector3 direction, Vector3[] normals)
         {
             if (moveState.MoveUp)
             {
@@ -419,11 +429,9 @@ namespace FunAndGamesWithSlimDX.Engine
                 direction = _up;
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals);
                 }
 
                 _eyeAt += direction * _upSpeed;
@@ -441,11 +449,9 @@ namespace FunAndGamesWithSlimDX.Engine
                 direction = _up;
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals);
                 }
 
                 _eyeAt += direction * _upSpeed;
@@ -453,7 +459,7 @@ namespace FunAndGamesWithSlimDX.Engine
             }
         }
 
-        public void MoveDown(MoveState moveState, Vector3 direction, Vector3? invertedNormal)
+        public void MoveDown(MoveState moveState, Vector3 direction, Vector3[] normals)
         {
             if (moveState.MoveDown)
             {
@@ -464,20 +470,18 @@ namespace FunAndGamesWithSlimDX.Engine
                     _downSpeed = FrameTime * _maxDownAcceleration;
                 }
 
-                direction = _up;
+                direction = -_up;
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals);
                 }
 
                 _eyeAt += direction * _downSpeed;
                 _lookAt += direction * _downSpeed;
             }
-            else if (!moveState.MoveUp)
+            else if (!moveState.MoveDown)
             {
                 _downSpeed -= FrameTime * _deAcceleration;
 
@@ -486,14 +490,12 @@ namespace FunAndGamesWithSlimDX.Engine
                     _downSpeed = 0.0f;
                 }
 
-                direction = _up;
+                direction = -_up;
                 direction = Vector3.Normalize(direction);
 
-                if (invertedNormal.HasValue)
+                if (normals.Length > 0)
                 {
-                    Vector3 desiredMotion = (Vector3.Dot(direction, invertedNormal.Value) * invertedNormal.Value);
-                    desiredMotion.Normalize();
-                    direction = direction - desiredMotion;
+                    direction = GetDirectionAfterCollision(direction, normals);
                 }
 
                 _eyeAt += direction * _downSpeed;
@@ -503,45 +505,79 @@ namespace FunAndGamesWithSlimDX.Engine
 
         public void Rotate(float relativeX, float relativeY)
         {
-            var direction = Vector3.Normalize(_lookAt - _eyeAt);
-            var rotAxis = Vector3.Cross(direction, _up);
+            if (_topdown)
+                TopdownRotate(relativeX, relativeY);
+            else
+                FreeLookRotate(relativeX, relativeY);
+        }
+
+        private void FreeLookRotate(float relativeX, float relativeY)
+        {
+            Vector3 direction = Vector3.Normalize(_lookAt - _eyeAt);
+            Vector3 rotAxis = Vector3.Cross(direction, _up);
+            Matrix matRotAxis;
+            Matrix matRotY;
             rotAxis = Vector3.Normalize(rotAxis);
 
-            var matRotAxis = Matrix.RotationAxis(rotAxis, relativeY/-RotationSpeed);
-            var matRotY = Matrix.RotationY(relativeX/RotationSpeed);
-            
-            direction = Vector3.TransformCoordinate(direction, matRotAxis*matRotY);
-            _up = Vector3.TransformCoordinate(_up, matRotAxis*matRotY);
+            matRotY = Matrix.RotationY(relativeX / RotationSpeed);
+
+            matRotAxis = Matrix.RotationAxis(rotAxis, relativeY / -RotationSpeed);
+
+            direction = Vector3.TransformCoordinate(direction, matRotAxis * matRotY);
+            _up = Vector3.TransformCoordinate(_up, matRotAxis * matRotY);
+
             _lookAt = direction + _eyeAt;
+        }
+
+        private void TopdownRotate(float relativeX, float relativeY)
+        {
+            Vector3 direction = Vector3.Normalize(_lookAt - _eyeAt);
+            Vector3 rotAxis = Vector3.Cross(direction, _up);
+            Matrix matRotAxis;
+            Matrix matRotY;
+            rotAxis = Vector3.Normalize(rotAxis);
+
+            matRotY = Matrix.RotationY(relativeX / RotationSpeed);
+
+            matRotAxis = Matrix.RotationAxis(rotAxis, relativeY / -RotationSpeed);
+            direction = Vector3.TransformCoordinate(direction, matRotAxis * matRotY);
+            _up = Vector3.TransformCoordinate(_up, matRotAxis * matRotY);
+
+            _lookAt = direction + _eyeAt;
+            _lookAt.Y = Height * 2;
+        }
+
+        public void DecreaseTopdownviewHeight()
+        {
+            _topdownHeight -= 50.0f;
+
+            if (_topdownHeight <= 50.0f)
+                _topdownHeight = 50.0f;
+        }
+
+        public void IncreaseTopdownviewHeight()
+        {
+            _topdownHeight += 50.0f;
         }
 
         public void Render()
         {
-            //Rotate(RelativeX, RelativeY);
-            //Move(CurrentMoveState);
+            var camSphere = BoundingSphere.FromPoints(new Vector3[] { _eyeAt });
+            camSphere.Radius = 10.0f;
+            CameraSphere = camSphere;
 
-            //Update boundingbox sphere of camera;
-            CameraSphere = BoundingSphere.FromPoints(new Vector3[] { _eyeAt });
+            if (_topdown)
+            {
+                ViewMatrix = Matrix.LookAtLH(TopdownEyePosition, _eyeAt, _up);
+                FirstPersonViewMatrix = Matrix.LookAtLH(_eyeAt, _lookAt, _up);
+                TopDownViewProjectionMatrix = ViewMatrix * ProjectionMatrix;
+            }
+            else
+            {
+                ViewMatrix = FirstPersonViewMatrix = Matrix.LookAtLH(_eyeAt, _lookAt, _up);
+            }
 
-            CameraSphere.Radius = 5.0f;
-
-            ViewMatrix = Matrix.LookAtLH(_eyeAt, _lookAt, _up);
+            ViewProjectionMatrix = FirstPersonViewMatrix * ProjectionMatrix;
         }
-    }
-
-    public class MoveState
-    {
-        public bool Stop { get; set; }
-        public bool MoveForward { get; set; }
-        public bool MoveBackward { get; set; }
-        public bool MoveLeft { get; set; }
-        public bool MoveRight { get; set; }
-        public bool RotateLeft { get; set; }
-        public bool RotateRight { get; set; }
-        public bool MoveUp { get; set; }
-        public bool MoveDown { get; set; }
-        public bool IncreaseSpeed { get; set; }
-        public bool DecreaseSpeed { get; set; }
-        public bool ResetPosition { get; set; }
     }
 }

@@ -1,9 +1,9 @@
-﻿using SlimDX;
-using SlimDX.Direct3D11;
-using SlimDX.DXGI;
+﻿using SharpDX;
+using SharpDX.Direct3D11;
+using SharpDX.DXGI;
 using System.Runtime.InteropServices;
 
-namespace FunAndGamesWithSlimDX.Entities
+namespace FunAndGamesWithSharpDX.Entities
 {
     [StructLayout(LayoutKind.Sequential)]
     public struct Vertex
@@ -11,6 +11,7 @@ namespace FunAndGamesWithSlimDX.Entities
         public Vector4 Position;
         public Vector2 Texture;
         public Vector3 Normal;
+        public Vector4 TangentU;
 
         public static int SizeOf
         {
@@ -33,6 +34,10 @@ namespace FunAndGamesWithSlimDX.Entities
                         {
                             Classification = InputClassification.PerVertexData
                         },
+                     new InputElement("TANGENT", 0, Format.R32G32B32A32_Float, 0)
+                        {
+                            Classification = InputClassification.PerVertexData
+                        }
                 };
 
             return elements;

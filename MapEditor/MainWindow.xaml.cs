@@ -1,24 +1,27 @@
-﻿using DungeonHack.BSP;
-using FunAndGamesWithSlimDX;
-using FunAndGamesWithSlimDX.Entities;
-using Geometry;
+﻿using Assimp;
+using DungeonHack.Builders;
+using DungeonHack.DirectX;
+using FunAndGamesWithSharpDX.Engine;
+using FunAndGamesWithSharpDX.Entities;
+using GameData;
 using log4net;
 using Poly2Tri;
-using SlimDX;
+using SharpDX;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Configuration;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using Point = System.Windows.Point;
+using Polygon = DungeonHack.Entities.Polygon;
+using Rectangle = System.Windows.Shapes.Rectangle;
 
 namespace MapEditor
 {
@@ -29,9 +32,7 @@ namespace MapEditor
     {
         private Point startPoint;
         private bool _editState = false;
-        private List<Mesh> areaList = new List<Mesh>();
         private List<Line> gridLines = new List<Line>();
-        private List<System.Windows.Shapes.Polygon> areasList = new List<System.Windows.Shapes.Polygon>();
         private MapDemoRunner demo;
         private int _gridSize = 8;
         private bool _snapToGrid = true;
@@ -45,37 +46,23 @@ namespace MapEditor
         private float _midHeight;
         private Point _currentMousePosition;
         private GridPlayer _playerStart;
-        private Mesh _selectedMesh;
         private bool _activeEdit = false;
         private WallSegmentEditor _wallSegmentEditor;
         private FloorSegmentEditor _floorSegmentEditor;
         private RectangleSegmentEditor _rectangleSegmentEditor;
         private ObstacleSegmentEditor _obstacleSegmentEditor;
         private ISegmentEditor _currentEditor;
-        private RectangleSegment _selectedRectangleSegment;
         private RoomSegmentEditor _roomSegmentEditor;
         private RotateTransform _rotateTransform;
-        private GameData.MapData _globalMapData;
+        private GlobalMapData _globalMapData;
 
         private ILog _logger = LogManager.GetLogger("application-logger");
 
-        private Shape _selectedShape;
-
         public List<Line> SelectedRoom { get; set; }
 
-        public RectangleSegment SelectedRectangleSegment {
-            get
-            {
-                return _selectedRectangleSegment;
-            }
-            set
-            {
-                if (value != _selectedRectangleSegment)
-                {
-                    _selectedRectangleSegment = value;
-                }
-            }
-        }
+        private const float EPSILON = 0.0001f;
+
+        public RectangleSegment SelectedRectangleSegment { get; set; }
 
         public MainWindow()
         {
@@ -84,12 +71,12 @@ namespace MapEditor
                 InitializeComponent();
                 LoadRoomList();
 
-                demo = new MapDemoRunner();
+                demo = new MapDemoRunner(new FunAndGamesWithSharpDX.Engine.Camera() { Height = 8.0f, RestrictMovementPlaneXZ = true });
                 demo.Initialize();
 
-                _gridBrush = new SolidColorBrush(Color.FromArgb(50, 128, 128, 0));
-                _areaBrush = new SolidColorBrush(Color.FromArgb(50, 128, 0, 0));
-                _selectedShapeBrush = new SolidColorBrush(Color.FromArgb(50, 0, 128, 0));
+                _gridBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(50, 128, 128, 0));
+                _areaBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(50, 128, 0, 0));
+                _selectedShapeBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(50, 0, 128, 0));
                 _midWidth = (float)960 / 2;
                 _midHeight = (float)720 / 2;
 
@@ -104,9 +91,9 @@ namespace MapEditor
 
                 _currentEditor = _roomSegmentEditor;
 
-                _globalMapData = new GameData.MapData();
+                _globalMapData = new GlobalMapData();
 
-                this.KeyDown += canvasXZ_PreviewKeyDown;
+                KeyDown += canvasXZ_PreviewKeyDown;
             }
             catch (Exception ex)
             {
@@ -168,37 +155,35 @@ namespace MapEditor
 
         private void btnDemo_Click(object sender, RoutedEventArgs e)
         {
-            TerrainDemo demo = new TerrainDemo();
-
-            demo.Run();
-
-            demo.Dispose();
         }
 
         private void btnRunMap_Click(object sender, RoutedEventArgs e)
         {
-            var meshList = new List<Mesh>();
+            var meshList = new List<Polygon>();
 
-            foreach (var sector in _globalMapData.Sectors.Values)
+            foreach (var map in _globalMapData.GetMaps())
             {
-                meshList.AddRange(CreateMeshes(_globalMapData, sector, 1.0f));
+                foreach (var sector in map.Sectors.Values)
+                {
+                    meshList.AddRange(CreateMeshes(map, sector, 1.0f));
+                }
             }
 
             demo.Meshes = meshList;
 
             if (_playerStart != null)
-                demo.SetStartingPosition(_playerStart.TranslateToRealSpace(4, (float) canvasXZ.Width / 2, (float) canvasXZ.Height / 2));
+                demo.SetStartingPosition(_playerStart.TranslateToRealSpace(1, (float) canvasXZ.Width / 2, (float) canvasXZ.Height / 2));
 
-            BspTreeBuilder bspTreeBuilder = new BspTreeBuilder(demo.Device, demo.GetShader);
-            BspBoundingVolumeCalculator bspBoudingVolumeCalculator = new BspBoundingVolumeCalculator();
+            BufferFactory bufferFactory = new BufferFactory(demo.Device);
+            PolygonBuilder polygonBuilder = new PolygonBuilder(demo.Device, demo.GetShader, bufferFactory);
 
             demo.InitializeScene();
 
-            demo.BspRootNode = bspTreeBuilder.BuildTree(demo.Meshes);
-            bspBoudingVolumeCalculator.ComputeBoundingVolumes(demo.BspRootNode);
+            /*var leafTreeMasterData = leafTreeBuilder.BuildTree(0, demo.Meshes);
+            var portalGenerator = new PortalGenerator(leafTreeMasterData, demo.Device, demo.GetShader);
 
-            demo.UpdateMeshes();
-            
+            portalGenerator.BuildPortals();*/
+
             demo.Start();
             demo.Run();
         }
@@ -519,9 +504,9 @@ namespace MapEditor
             }
         }
 
-        private IEnumerable<Mesh> CreateMeshes(GameData.MapData mapdata, GameData.Sector sector, float currentScale)
+        private IEnumerable<Polygon> CreateMeshes(GameData.MapData mapdata, GameData.Sector sector, float currentScale)
         {
-            List<Mesh> meshList = new List<Mesh>();
+            List<Polygon> meshList = new List<Polygon>();
 
             var lineSegments = mapdata
                 .LineSegments
@@ -579,136 +564,153 @@ namespace MapEditor
             }
 
             meshList.AddRange(CreateMesh(triangles, 0, 64.0f, sector.FloorTextureId, sector.CeilingTextureId, lowerBound, upperBound));
-
+            
             return meshList;
         }
 
-        private List<Mesh> CreateMesh(List<GameData.Vertex> triangles, float floorHeight, float ceilingHeight, int floorTextureId, int ceilingTextureId, Vector2 lowerBound, Vector2 upperBound)
+        private List<Polygon> CreateMesh(List<GameData.Vertex> triangles, float floorHeight, float ceilingHeight, int floorTextureId, int ceilingTextureId, Vector2 lowerBound, Vector2 upperBound)
         {
-            List<Mesh> meshes = new List<Mesh>();
+            List<Polygon> meshes = new List<Polygon>();
+            PolygonBuilder meshBuilder = new PolygonBuilder(demo.Device, demo.GetShader, new BufferFactory(demo.Device));
 
             int numberOfTriangles = triangles.Count / 3;
 
             for (int i = 0; i < numberOfTriangles; i++)
             {
-                Mesh floorMesh = new Mesh(demo.Device, demo.GetShader);
                 float scaleFactor = _currentScale;
 
-                Model[] model = new Model[3];
-                Vector3[] vectors = new Vector3[3];
+                Model[] modelFloor = new Model[3];
+                Vector3[] vectorsFloor = new Vector3[3];
 
-                vectors[0].X = (triangles[i * 3].X * scaleFactor) - _midWidth;
-                vectors[0].Y = floorHeight;
-                vectors[0].Z = _midHeight - (triangles[i * 3].Y * scaleFactor);
+                vectorsFloor[0].X = (triangles[i * 3].X * scaleFactor) - _midWidth;
+                vectorsFloor[0].Y = floorHeight;
+                vectorsFloor[0].Z = _midHeight - (triangles[i * 3].Y * scaleFactor);
 
-                vectors[1].X = (triangles[(i * 3) + 1].X * scaleFactor) - _midWidth;
-                vectors[1].Y = floorHeight;
-                vectors[1].Z = _midHeight - (triangles[(i * 3) + 1].Y * scaleFactor);
+                vectorsFloor[1].X = (triangles[(i * 3) + 1].X * scaleFactor) - _midWidth;
+                vectorsFloor[1].Y = floorHeight;
+                vectorsFloor[1].Z = _midHeight - (triangles[(i * 3) + 1].Y * scaleFactor);
 
-                vectors[2].X = (triangles[(i * 3) + 2].X * scaleFactor) - _midWidth;
-                vectors[2].Y = floorHeight;
-                vectors[2].Z = _midHeight - (triangles[(i * 3) + 2].Y * scaleFactor);
+                vectorsFloor[2].X = (triangles[(i * 3) + 2].X * scaleFactor) - _midWidth;
+                vectorsFloor[2].Y = floorHeight;
+                vectorsFloor[2].Z = _midHeight - (triangles[(i * 3) + 2].Y * scaleFactor);
 
                 Vector2 boundingBoxSize = (upperBound - lowerBound)/16;
 
                 Vector2 relativeP1 = new Vector2();
-                relativeP1.X = vectors[0].X - lowerBound.X;
-                relativeP1.Y = vectors[0].Z - lowerBound.Y;
+                relativeP1.X = vectorsFloor[0].X - lowerBound.X;
+                relativeP1.Y = vectorsFloor[0].Z - lowerBound.Y;
                 Vector2 relativeP2 = new Vector2();
-                relativeP2.X = vectors[1].X - lowerBound.X;
-                relativeP2.Y = vectors[1].Z - lowerBound.Y;
+                relativeP2.X = vectorsFloor[1].X - lowerBound.X;
+                relativeP2.Y = vectorsFloor[1].Z - lowerBound.Y;
                 Vector2 relativeP3 = new Vector2();
-                relativeP3.X = vectors[2].X - lowerBound.X;
-                relativeP3.Y = vectors[2].Z - lowerBound.Y;
+                relativeP3.X = vectorsFloor[2].X - lowerBound.X;
+                relativeP3.Y = vectorsFloor[2].Z - lowerBound.Y;
 
                 short[] faceIndex = new short[3] {
                     0, 1, 2
                 };
 
-                var image = new BitmapImage(new Uri(_globalMapData.TextureData[floorTextureId]));
+                var image = new BitmapImage(new Uri(_globalMapData.GetMaps().First().TextureData[floorTextureId]));
                 float imageWidth = image.PixelWidth / 16.0f; //grid size
 
-                Vector3 normal = Vector3.Cross(vectors[1] - vectors[0], vectors[2] - vectors[1]);
+                Vector3 normal = Vector3.Cross(vectorsFloor[2] - vectorsFloor[1], vectorsFloor[1] - vectorsFloor[0]);
                 normal = Vector3.Normalize(normal);
 
-                model[0].x = vectors[0].X;
-                model[0].y = vectors[0].Y;
-                model[0].z = vectors[0].Z;
-                model[0].nx = normal.X;
-                model[0].ny = normal.Y;
-                model[0].nz = normal.Z;
-                model[0].tx = relativeP1.X / boundingBoxSize.X;
-                model[0].ty = relativeP1.Y / boundingBoxSize.Y;
+                modelFloor[0].x = vectorsFloor[0].X;
+                modelFloor[0].y = vectorsFloor[0].Y;
+                modelFloor[0].z = vectorsFloor[0].Z;
+                modelFloor[0].nx = normal.X;
+                modelFloor[0].ny = normal.Y;
+                modelFloor[0].nz = normal.Z;
+                modelFloor[0].tx = relativeP1.X / boundingBoxSize.X;
+                modelFloor[0].ty = relativeP1.Y / boundingBoxSize.Y;
 
-                model[1].x = vectors[1].X;
-                model[1].y = vectors[1].Y;
-                model[1].z = vectors[1].Z;
-                model[1].nx = normal.X;
-                model[1].ny = normal.Y;
-                model[1].nz = normal.Z;
-                model[1].tx = relativeP2.X / boundingBoxSize.X;//vectors[1].X;//4.0f; length divided by texture width
-                model[1].ty = relativeP2.Y / boundingBoxSize.Y;
+                modelFloor[1].x = vectorsFloor[1].X;
+                modelFloor[1].y = vectorsFloor[1].Y;
+                modelFloor[1].z = vectorsFloor[1].Z;
+                modelFloor[1].nx = normal.X;
+                modelFloor[1].ny = normal.Y;
+                modelFloor[1].nz = normal.Z;
+                modelFloor[1].tx = relativeP2.X / boundingBoxSize.X;//vectors[1].X;//4.0f; length divided by texture width
+                modelFloor[1].ty = relativeP2.Y / boundingBoxSize.Y;
 
-                model[2].x = vectors[2].X;
-                model[2].y = vectors[2].Y;
-                model[2].z = vectors[2].Z;
-                model[2].nx = normal.X;
-                model[2].ny = normal.Y;
-                model[2].nz = normal.Z;
-                model[2].tx = relativeP3.X / boundingBoxSize.X;//vectors[2].X;//4.0f;
-                model[2].ty = relativeP3.Y / boundingBoxSize.Y;
+                modelFloor[2].x = vectorsFloor[2].X;
+                modelFloor[2].y = vectorsFloor[2].Y;
+                modelFloor[2].z = vectorsFloor[2].Z;
+                modelFloor[2].nx = normal.X;
+                modelFloor[2].ny = normal.Y;
+                modelFloor[2].nz = normal.Z;
+                modelFloor[2].tx = relativeP3.X / boundingBoxSize.X;//vectors[2].X;//4.0f;
+                modelFloor[2].ty = relativeP3.Y / boundingBoxSize.Y;
 
-                floorMesh.LoadVectorsFromModel(model, faceIndex);
-                floorMesh.SetScaling(4, 1, 4);
-                floorMesh.LoadTextureFullPath(_globalMapData.TextureData[floorTextureId]);
+                var floorMesh = meshBuilder
+                                  .New()
+                                  .SetModel(modelFloor)
+                                  .SetScaling(4, 1, 4)
+                                  .SetTextureIndex(floorTextureId)
+                                  .SetMaterialIndex(0)
+                                  .WithTransformToWorld()
+                                  .Build();
 
                 meshes.Add(floorMesh);
 
-                Mesh ceilingMesh = new Mesh(demo.Device, demo.GetShader);
+                Model[] modelCeiling = new Model[3];
+                Vector3[] vectorsCeiling = new Vector3[3];
 
-                vectors[0].Y = ceilingHeight;
+                vectorsCeiling[0].X = (triangles[i * 3].X * scaleFactor) - _midWidth;
+                vectorsCeiling[0].Y = ceilingHeight;
+                vectorsCeiling[0].Z = _midHeight - (triangles[i * 3].Y * scaleFactor);
 
-                vectors[1].Y = ceilingHeight;
+                vectorsCeiling[1].X = (triangles[(i * 3) + 1].X * scaleFactor) - _midWidth;
+                vectorsCeiling[1].Y = ceilingHeight;
+                vectorsCeiling[1].Z = _midHeight - (triangles[(i * 3) + 1].Y * scaleFactor);
 
-                vectors[2].Y = ceilingHeight;
+                vectorsCeiling[2].X = (triangles[(i * 3) + 2].X * scaleFactor) - _midWidth;
+                vectorsCeiling[2].Y = ceilingHeight;
+                vectorsCeiling[2].Z = _midHeight - (triangles[(i * 3) + 2].Y * scaleFactor);
 
                 faceIndex = new short[3] {
                     2, 1, 0
                 };
 
-                normal = Vector3.Cross(vectors[1] - vectors[0], vectors[2] - vectors[1]);
+                normal = Vector3.Cross(vectorsCeiling[2] - vectorsCeiling[1], vectorsCeiling[1] - vectorsCeiling[0]);
                 normal = Vector3.Normalize(normal);
 
-                model[0].x = vectors[faceIndex[0]].X;
-                model[0].y = vectors[faceIndex[0]].Y;
-                model[0].z = vectors[faceIndex[0]].Z;
-                model[0].nx = normal.X;
-                model[0].ny = normal.Y;
-                model[0].nz = normal.Z;
-                model[0].tx = relativeP3.X / boundingBoxSize.X;
-                model[0].ty = relativeP3.Y / boundingBoxSize.Y;
+                modelCeiling[0].x = vectorsCeiling[faceIndex[0]].X;
+                modelCeiling[0].y = vectorsCeiling[faceIndex[0]].Y;
+                modelCeiling[0].z = vectorsCeiling[faceIndex[0]].Z;
+                modelCeiling[0].nx = normal.X;
+                modelCeiling[0].ny = normal.Y;
+                modelCeiling[0].nz = normal.Z;
+                modelCeiling[0].tx = relativeP3.X / boundingBoxSize.X;
+                modelCeiling[0].ty = relativeP3.Y / boundingBoxSize.Y;
 
-                model[1].x = vectors[faceIndex[1]].X;
-                model[1].y = vectors[faceIndex[1]].Y;
-                model[1].z = vectors[faceIndex[1]].Z;
-                model[1].nx = normal.X;
-                model[1].ny = normal.Y;
-                model[1].nz = normal.Z;
-                model[1].tx = relativeP2.X / boundingBoxSize.X;//vectors[1].X;//4.0f; length divided by texture width
-                model[1].ty = relativeP2.Y / boundingBoxSize.Y;
+                modelCeiling[1].x = vectorsCeiling[faceIndex[1]].X;
+                modelCeiling[1].y = vectorsCeiling[faceIndex[1]].Y;
+                modelCeiling[1].z = vectorsCeiling[faceIndex[1]].Z;
+                modelCeiling[1].nx = normal.X;
+                modelCeiling[1].ny = normal.Y;
+                modelCeiling[1].nz = normal.Z;
+                modelCeiling[1].tx = relativeP2.X / boundingBoxSize.X;//vectors[1].X;//4.0f; length divided by texture width
+                modelCeiling[1].ty = relativeP2.Y / boundingBoxSize.Y;
 
-                model[2].x = vectors[faceIndex[2]].X;
-                model[2].y = vectors[faceIndex[2]].Y;
-                model[2].z = vectors[faceIndex[2]].Z;
-                model[2].nx = normal.X;
-                model[2].ny = normal.Y;
-                model[2].nz = normal.Z;
-                model[2].tx = relativeP1.X / boundingBoxSize.X;//vectors[2].X;//4.0f;
-                model[2].ty = relativeP1.Y / boundingBoxSize.Y;
+                modelCeiling[2].x = vectorsCeiling[faceIndex[2]].X;
+                modelCeiling[2].y = vectorsCeiling[faceIndex[2]].Y;
+                modelCeiling[2].z = vectorsCeiling[faceIndex[2]].Z;
+                modelCeiling[2].nx = normal.X;
+                modelCeiling[2].ny = normal.Y;
+                modelCeiling[2].nz = normal.Z;
+                modelCeiling[2].tx = relativeP1.X / boundingBoxSize.X;//vectors[2].X;//4.0f;
+                modelCeiling[2].ty = relativeP1.Y / boundingBoxSize.Y;
 
-                ceilingMesh.LoadVectorsFromModel(model, faceIndex);
-                ceilingMesh.SetScaling(4, 1, 4);
-                ceilingMesh.LoadTextureFullPath(_globalMapData.TextureData[ceilingTextureId]);
+                var ceilingMesh = meshBuilder
+                                    .New()
+                                    .SetModel(modelCeiling)
+                                    .SetScaling(4, 1, 4)
+                                    .SetTextureIndex(ceilingTextureId)
+                                    .SetMaterialIndex(0)
+                                    .WithTransformToWorld()
+                                    .Build();
 
                 meshes.Add(ceilingMesh);
             }
@@ -716,7 +718,7 @@ namespace MapEditor
             return meshes;
         }
 
-        private Mesh CreateMesh(GameData.LineSegment lineSegment, float currentScale)
+        private Polygon CreateMesh(GameData.LineSegment lineSegment, float currentScale)
         {
             if (lineSegment == null)
                 throw new ArgumentException(nameof(GameData.LineSegment));
@@ -724,7 +726,6 @@ namespace MapEditor
           //  if (!lineSegment.IsSolid)
            //     return null;
 
-            Mesh roomMesh = new Mesh(demo.Device, demo.GetShader);
             float scaleFactor = currentScale;
 
             var start = lineSegment.Start;
@@ -755,14 +756,14 @@ namespace MapEditor
 
             float maxTX;
 
-            var image = new BitmapImage(new Uri(_globalMapData.TextureData[lineSegment.TextureId]));
+            var image = new BitmapImage(new Uri(_globalMapData.GetMaps().First().TextureData[lineSegment.TextureId]));
             float imageWidth = image.PixelWidth / 8.0f; //grid size
 
-            if (start.X == end.X)
+            if (Math.Abs(start.X - end.X) < EPSILON)
             {
                 maxTX = (float)Math.Round(Math.Abs(end.Y - start.Y) / imageWidth);
             }
-            else if (start.Y == end.Y)
+            else if (Math.Abs(start.Y - end.Y) < EPSILON)
             {
                 maxTX = (float)Math.Round(Math.Abs(end.X - start.X) / imageWidth);
             }
@@ -774,7 +775,7 @@ namespace MapEditor
                 maxTX = (float)Math.Round(Math.Sqrt((sideA * sideA) + (sideB * sideB)) / imageWidth);
             }
 
-            if (maxTX == 0)
+            if (maxTX < EPSILON)
             {
                 maxTX = 1.0f;
             }
@@ -843,9 +844,16 @@ namespace MapEditor
             model[5].tx = 0.0f;
             model[5].ty = maxTY;
 
-            roomMesh.LoadVectorsFromModel(model, faceIndex);
-            roomMesh.SetScaling(4, 1, 4);
-            roomMesh.LoadTextureFullPath(_globalMapData.TextureData[lineSegment.TextureId]);
+            PolygonBuilder meshBuilder = new PolygonBuilder(demo.Device, demo.GetShader, new BufferFactory(demo.Device));
+
+            var roomMesh = meshBuilder
+                            .New()
+                            .SetModel(model)
+                            .SetTextureIndex(lineSegment.TextureId)
+                            .SetMaterialIndex(0)
+                            .SetScaling(4, 1, 4)
+                            .WithTransformToWorld()
+                            .Build();
 
             return roomMesh;
         }
@@ -866,51 +874,23 @@ namespace MapEditor
             //Task task = new Task(() =>
             {
 
-                var meshList = new List<Mesh>();
+                var meshList = new List<Polygon>();
 
-                foreach (var sector in _globalMapData.Sectors.Values)
+                foreach (var map in _globalMapData.GetMaps())
                 {
-                    meshList.AddRange(CreateMeshes(_globalMapData, sector, 1.0f));
+                    foreach (var sector in map.Sectors.Values)
+                    {
+                        meshList.AddRange(CreateMeshes(map, sector, 1.0f));
+                    }
                 }
 
                 demo.Meshes = meshList;
 
-                BspTreeBuilder bspTreeBuilder = new BspTreeBuilder(demo.Device, demo.GetShader);
-                BspBoundingVolumeCalculator bspBoudingVolumeCalculator = new BspBoundingVolumeCalculator();
-
-                var bspRootNode = bspTreeBuilder.BuildTree(demo.Meshes);
-                bspBoudingVolumeCalculator.ComputeBoundingVolumes(bspRootNode);
-                              
+                BufferFactory bufferFactory = new BufferFactory(demo.Device);
+                PolygonBuilder polygonBuilder = new PolygonBuilder(demo.Device, demo.GetShader, bufferFactory);
 
                 Rectangle lastRectangle = null;
 
-                bspTreeBuilder.TraverseBspTreeAndPerformActionOnNode(bspRootNode, x =>
-                {
-                    if (!x.BoundingVolume.HasValue)
-                    {
-                        return;
-                    }
-
-                    if (lastRectangle != null)
-                    {
-                        canvasXZ.Children.Remove(lastRectangle);
-                    }
-
-                    SlimDX.Matrix invWorld;
-
-                    var world = x.Splitter.WorldMatrix;
-
-                    SlimDX.Matrix.Invert(ref world, out invWorld);
-
-                    var boundingBox = new BoundingBox(
-                        Vector3.TransformCoordinate(x.BoundingVolume.Value.Minimum, invWorld),
-                        Vector3.TransformCoordinate(x.BoundingVolume.Value.Maximum, invWorld));
-
-                    var rectangle = CreateAndAddRectangle(boundingBox);
-
-                    //lastRectangle = rectangle;
-                    //System.Threading.Thread.Sleep(1000);
-                });
             };
 
            // task.Start();
@@ -921,7 +901,7 @@ namespace MapEditor
             Rectangle rectangle = new Rectangle();
             rectangle.Height = (_midHeight - Math.Abs(box.Maximum.Z - box.Minimum.Z)) / _currentScale;
             rectangle.Width = (Math.Abs(box.Maximum.X - box.Minimum.X) + _midWidth) / _currentScale;
-            rectangle.Stroke = new SolidColorBrush(Color.FromRgb(128, 0, 0));
+            rectangle.Stroke = new SolidColorBrush(System.Windows.Media.Color.FromRgb(128, 0, 0));
             canvasXZ.Children.Add(rectangle);
             Canvas.SetLeft(rectangle, _midWidth);
             Canvas.SetRight(rectangle, _midHeight);
