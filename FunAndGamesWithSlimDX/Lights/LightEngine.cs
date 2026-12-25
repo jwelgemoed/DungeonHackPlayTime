@@ -18,6 +18,8 @@ namespace DungeonHack.Lights
         private static int _currentDirectionalLight;
         private static int _currentPointLight;
         private static int _currentSpotLight;
+        private static int _activePointLights;
+        private static int _activeSpotLights;
 
         public static void AddDirectionalLight(DirectionalLight directional)
         {
@@ -28,28 +30,32 @@ namespace DungeonHack.Lights
         public static void AddPointLight(DungeonHack.Lights.PointLight point)
         {
             PointLights[_currentPointLight] = point;
+            _activePointLights = System.Math.Max(_activePointLights, _currentPointLight + 1);
             _currentPointLight = (_currentPointLight + 1) % NumberOfPointLights;
         }
 
         public static void SetPointLight(int index, DungeonHack.Lights.PointLight point)
         {
             PointLights[index] = point;
+            _activePointLights = System.Math.Max(_activePointLights, index + 1);
         }
 
         public static void AddSpotLight(Spotlight spotlight)
         {
             SpotLight[_currentSpotLight] = spotlight;
+            _activeSpotLights = System.Math.Max(_activeSpotLights, _currentSpotLight + 1);
             _currentSpotLight = (_currentSpotLight + 1) % NumberOfSpotLights;
         }
 
         public static void SetSpotLight(int index, Spotlight spotlight)
         {
             SpotLight[index] = spotlight;
+            _activeSpotLights = System.Math.Max(_activeSpotLights, index + 1);
         }
 
         public static void RenderLights(IShader shader)
         {
-            shader.UpdateLightsFrameConstantBuffers(DirectionalLights, PointLights, SpotLight);
+            shader.UpdateLightsFrameConstantBuffers(DirectionalLights, PointLights, SpotLight, _activePointLights, _activeSpotLights);
         }
     }
 }

@@ -360,8 +360,10 @@ namespace DungeonHack.DirectX
             }
         }
 
-        public void UpdateLightsFrameConstantBuffers(DirectionalLight[] directionalLight, DungeonHack.Lights.PointLight[] pointLight, Spotlight[] spotLight)
+        public void UpdateLightsFrameConstantBuffers(DirectionalLight[] directionalLight, DungeonHack.Lights.PointLight[] pointLight, Spotlight[] spotLight, int activePointLights, int activeSpotLights)
         {
+            _constantBufferPerFrame.NumPointLights = activePointLights;
+            _constantBufferPerFrame.NumSpotLights = activeSpotLights;
             _constantBufferPerFrame.DirectionalLight = directionalLight;
             _constantBufferPerFrame.PointLight = pointLight;
             _constantBufferPerFrame.SpotLight = spotLight;

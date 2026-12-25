@@ -24,6 +24,9 @@ namespace DungeonHack.DirectX.ConstantBuffer
         public float gMaxTessFactor;
         public int FogEnabled;
         public float pad;
+        public int NumPointLights;
+        public int NumSpotLights;
+        public Vector2 CountPad;
         // Untransposed; the HLSL declares these row_major.
         public Matrix ViewMatrix;
         public Matrix ViewProjectionMatrix;

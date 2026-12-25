@@ -228,6 +228,9 @@ cbuffer cbPerFrame : register(b1)
 	float gMaxTessFactor;
 	bool fogEnabled;
 	float pad;
+	uint numPointLights;
+	uint numSpotLights;
+	float2 countPad;
 	row_major matrix viewMatrix;
 	row_major matrix viewProjectionMatrix;
 };
@@ -475,7 +478,7 @@ float4 LightPixelShader(DomainOut input) : SV_TARGET
 		specular += S;
 	}
 
-	for (uint i = 0; i < NUM_POINT_LIGHTS; i++)
+	for (uint i = 0; i < min(numPointLights, NUM_POINT_LIGHTS); i++)
 	{
 		ComputePointLight(specIntensity, SpecularPower(material), material, gPointLight[i], input.worldPosition, bumpedNormalW, input.viewDirection, A, D, S);
 
@@ -483,7 +486,7 @@ float4 LightPixelShader(DomainOut input) : SV_TARGET
 		specular += S;
 	}
 
-	for (uint i = 0; i < NUM_SPOT_LIGHTS; i++)
+	for (uint i = 0; i < min(numSpotLights, NUM_SPOT_LIGHTS); i++)
 	{
 		ComputeSpotLight(specIntensity, SpecularPower(material), material, gSpotLight[i], input.worldPosition, bumpedNormalW, input.viewDirection, A, D, S);
 
