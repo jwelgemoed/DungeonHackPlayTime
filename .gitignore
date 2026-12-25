@@ -4,6 +4,14 @@
 
 /MapEditor/obj/Debug/MapEditor_MarkupCompile.i.lref
 /.vs/DungeonHackPlayTime/v15/.suo
+.vs/
+bin/
+obj/
+/packages/
+*.diagsession
+*.diagsession.zip
+MigrationBackup/
+nuget.exe
 /FunAndGamesWithSlimDX/obj/Debug/DungeonHack.application
 /FunAndGamesWithSlimDX/obj/Debug/DungeonHack.csproj.FileListAbsolute.txt
 *.Cache
