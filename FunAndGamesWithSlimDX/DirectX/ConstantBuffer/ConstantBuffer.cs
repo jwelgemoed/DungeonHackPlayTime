@@ -7,7 +7,7 @@ using DungeonHack.Engine;
 
 namespace DungeonHack.DirectX.ConstantBuffer
 {
-    public class ConstantBuffer<T> : IDisposable
+    public class ConstantBuffer<T> : IDisposable where T : struct
     {
         private readonly DataStream _dataStream;
         
@@ -60,6 +60,18 @@ namespace DungeonHack.DirectX.ConstantBuffer
             var dataBox = new DataBox(_dataStream.DataPointer, 0, 0);
 
             context.UpdateSubresource(dataBox, Buffer, 0);
+        }
+
+        // For Dynamic buffers: overwrites the whole buffer without stalling the GPU.
+        public void UpdateValueDiscard(DeviceContext context, ref T value)
+        {
+            DataStream stream;
+            context.MapSubresource(Buffer, 0, MapMode.WriteDiscard, MapFlags.None, out stream);
+            using (stream)
+            {
+                stream.Write(value);
+            }
+            context.UnmapSubresource(Buffer, 0);
         }
 
         public void Dispose()

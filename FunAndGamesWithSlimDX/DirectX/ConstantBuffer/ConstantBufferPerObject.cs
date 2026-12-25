@@ -7,9 +7,8 @@ namespace DungeonHack.DirectX.ConstantBuffer
     [StructLayout(LayoutKind.Sequential)]
     public struct ConstantBufferPerObject
     {
+        // Stored untransposed; the HLSL declares it row_major.
         public Matrix WorldMatrix;
-        public Matrix ViewMatrix;
-        public Matrix ViewProjectionMatrix;
         public Material Material;
         public float BlendAmount;
         public int UseDisplacementMap;

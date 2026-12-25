@@ -207,9 +207,7 @@ float3 NormalSampleToWorldSpace(float3 normalMapSample, float3 unitNormalW, floa
 
 cbuffer cbPerObject : register(b0)
 {
-	matrix worldMatrix;
-	matrix viewMatrix;
-	matrix viewProjectionMatrix;
+	row_major matrix worldMatrix;
 	Material material;
 	float blendAmount;
 	bool useDisplacementMap;
@@ -230,6 +228,8 @@ cbuffer cbPerFrame : register(b1)
 	float gMaxTessFactor;
 	bool fogEnabled;
 	float pad;
+	row_major matrix viewMatrix;
+	row_major matrix viewProjectionMatrix;
 };
 
 // Diffuse is bound as an *_SRGB view, so Sample() returns linear values.

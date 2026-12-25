@@ -81,12 +81,12 @@ namespace DungeonHack.DirectX
             _domainShader = new DomainShader(_device, bytecode);
             bytecode.Dispose();
 
-            _immediateObjectConstantBuffer = new ConstantBuffer<ConstantBufferPerObject>(_device);
+            _immediateObjectConstantBuffer = new ConstantBuffer<ConstantBufferPerObject>(_device, ResourceUsage.Dynamic, CpuAccessFlags.Write);
             _deferredObjectConstantBuffers = new ConstantBuffer<ConstantBufferPerObject>[_deferredContexts.Length];
 
             for (int i = 0; i < _deferredObjectConstantBuffers.Length; i++)
             {
-                _deferredObjectConstantBuffers[i] = new ConstantBuffer<ConstantBufferPerObject>(_device);
+                _deferredObjectConstantBuffers[i] = new ConstantBuffer<ConstantBufferPerObject>(_device, ResourceUsage.Dynamic, CpuAccessFlags.Write);
             }
 
             _frameConstantBuffer = new ConstantBuffer<ConstantBufferPerFrame>(_device);
@@ -218,17 +218,12 @@ namespace DungeonHack.DirectX
         {
             var constantBufferPerObject = _deferredConstantBuffersPerObject[threadNumber];
             constantBufferPerObject.WorldMatrix = worldMatrix;
-            constantBufferPerObject.WorldMatrix.Transpose();
-            constantBufferPerObject.ViewMatrix = viewMatrix;
-            constantBufferPerObject.ViewMatrix.Transpose();
-            constantBufferPerObject.ViewProjectionMatrix = viewProjectionMatrix;
-            constantBufferPerObject.ViewProjectionMatrix.Transpose();
             constantBufferPerObject.Material = material;
             constantBufferPerObject.BlendAmount = blendAmount;
             constantBufferPerObject.UseDisplacementMap = useDisplacementMap ? 1 : 0;
 
             _deferredConstantBuffersPerObject[threadNumber] = constantBufferPerObject;
-            _deferredObjectConstantBuffers[threadNumber].UpdateValue(_deferredContexts[threadNumber], constantBufferPerObject);
+            _deferredObjectConstantBuffers[threadNumber].UpdateValueDiscard(_deferredContexts[threadNumber], ref constantBufferPerObject);
 
             SetPipelineMode(_deferredContexts[threadNumber], ref _deferredPipelineMode[threadNumber], useDisplacementMap);
             SetDeferredResources(threadNumber, texture);
@@ -245,15 +240,10 @@ namespace DungeonHack.DirectX
                             Material material)
         {
             _immediateConstantBufferPerObject.WorldMatrix = worldMatrix;
-            _immediateConstantBufferPerObject.WorldMatrix.Transpose();
-            _immediateConstantBufferPerObject.ViewMatrix = viewMatrix;
-            _immediateConstantBufferPerObject.ViewMatrix.Transpose();
-            _immediateConstantBufferPerObject.ViewProjectionMatrix = viewProjectionMatrix;
-            _immediateConstantBufferPerObject.ViewProjectionMatrix.Transpose();
             _immediateConstantBufferPerObject.Material = material;
             _immediateConstantBufferPerObject.UseDisplacementMap = 1;
 
-            _immediateObjectConstantBuffer.UpdateValue(_immediateContext, _immediateConstantBufferPerObject);
+            _immediateObjectConstantBuffer.UpdateValueDiscard(_immediateContext, ref _immediateConstantBufferPerObject);
 
             SetPipelineMode(_immediateContext, ref _immediatePipelineMode, true);
             SetImmediateResources(texture);
@@ -341,6 +331,8 @@ namespace DungeonHack.DirectX
         public void UpdateFrameConstantBuffers(ICamera camera)
         {
             _constantBufferPerFrame.CameraPosition = camera.EyeAt;
+            _constantBufferPerFrame.ViewMatrix = camera.ViewMatrix;
+            _constantBufferPerFrame.ViewProjectionMatrix = camera.RenderViewProjectionMatrix;
             _frameConstantBuffer.UpdateValue(_immediateContext, _constantBufferPerFrame);
             ResetResourceCache();
 
