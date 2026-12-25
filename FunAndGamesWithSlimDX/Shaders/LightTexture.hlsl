@@ -1,4 +1,4 @@
-﻿//Frank Luna 
+//Frank Luna 
 #define NUM_DIRECTIONAL_LIGHTS 1
 #define NUM_POINT_LIGHTS 10
 #define NUM_SPOT_LIGHTS 10

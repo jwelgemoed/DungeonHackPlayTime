@@ -1,4 +1,4 @@
-# DungeonHackPlayTime Solution Notes
+﻿# DungeonHackPlayTime Solution Notes
 
 ## Overview
 
@@ -35,7 +35,7 @@ dotnet build .\MazeEditor\MazeEditor.csproj -c Release /property:GenerateFullPat
 
 ## Current Build/Runtime Status
 
-All 12 projects in `DungeonHackPlayTime.sln` build in both Debug and Release with Visual Studio MSBuild after a package restore: DungeonHack, MeshCreator, MapEditor, Geometry, GameData, Poly2Tri, MazeEditor, Conway, WorldEditor, Caster, DoomCast, EyeOfTheBeholder. `DoomCast` and `EyeOfTheBeholder` target `net8.0` (they use ranges, `required` members and `ReadExactly`, which `net48` cannot compile). Dead code still references `Sprite.hlsl` (`SpriteShader`, never instantiated; only `Sprite.fx` exists). `log4net` in MapEditor is now 3.6.0 (fixes the Dependabot alerts) and is listed in `packages.config`.
+All 12 projects in `DungeonHackPlayTime.sln` build in both Debug and Release with Visual Studio MSBuild after a package restore: DungeonHack, MeshCreator, MapEditor, Geometry, GameData, Poly2Tri, MazeEditor, Conway, WorldEditor, Caster, DoomCast, EyeOfTheBeholder. `DoomCast` and `EyeOfTheBeholder` target `net8.0` (they use ranges, `required` members and `ReadExactly`, which `net48` cannot compile). The unused deferred/shadow/point-light/sprite code (`GBuffer`, `ShadowMap`, `ShadowShader`, `PointLightShader`, `SpriteShader` and their shaders) has been removed. `log4net` in MapEditor is now 3.6.0 (fixes the Dependabot alerts) and is listed in `packages.config`.
 
 `MapEditor` previously referenced SharpDX and AssimpNet from `..\..\nugetrepositories` (outside the repo); it now uses `..\packages` like the other projects. `DungeonHack` now writes to `bin\Debug`/`bin\Release` instead of `..\..\build`.
 
@@ -110,7 +110,6 @@ Recent improvements:
 - Fixed `BufferFactory` upload stream disposal and 16-bit index buffer sizing.
 - Fixed `Renderer` depth state correctness and resource lifetime on resize/dispose.
 - Gated debug D3D device and shader flags behind `DEBUG`; Release uses optimized shader flags.
-- Cleaned `PointLightShader` duplicate depth allocation and disposal gaps.
 - Replaced per-frame octree `Task` allocation with `Parallel.For` while preserving octant partitioning.
 - Split `LightShader` object constant buffers by deferred context to remove a hot-path global lock.
 - Reused octree polygon de-duplication `HashSet` instead of allocating it per frame.
@@ -128,7 +127,7 @@ Improvement points:
 
 - Align renderer deferred-context count with actual render worker count. `Engine.Initialize()` still initializes many contexts compared with the octree renderer's active worker count.
 - Continue batching static geometry by texture/material/type to reduce one-polygon-one-draw overhead.
-- Add explicit render-pass state restore helpers for shadow, deferred, point-light, sprite, and main geometry passes.
+- Add explicit render-pass state restore helpers if shadow, deferred or point-light passes are reintroduced.
 - Improve adapter selection; current behavior still favors adapter `1` when more than one adapter exists.
 - Dispose remaining shader/pass resources consistently across all DirectX helper classes.
 - Consider replacing software occlusion with a measured GPU or hierarchical-Z approach, or keep it disabled unless profiling proves value.
@@ -147,7 +146,10 @@ Improvement points:
 - `cbPerObject` (b0) is just world matrix + material + blend + displacement flag, a Dynamic buffer updated with `Map(WriteDiscard)`. View and view-projection matrices live in `cbPerFrame` (b1). All matrices are uploaded untransposed and declared `row_major` in HLSL.
 - `LightEngine` tracks the number of active point/spot lights; the pixel shader loops only to `numPointLights`/`numSpotLights` from `cbPerFrame`.
 - Benchmark hooks: set `DUNGEONHACK_SEED=<int>` for a deterministic maze and `DUNGEONHACK_NOVSYNC=1` to uncap frame rate.
-- Not done: batching static geometry (every polygon owns its own vertex/index buffer, so merging needs a geometry rebuild).
+- Draw order: each visible-polygon list is sorted in place (`PolygonRenderer.SortForRendering`) by pipeline mode (displaced vs wall), texture, then material to cut rebinds (~270-290 -> ~340-370 FPS in the seeded Release benchmark). All sorted polygons are opaque; transparent sprites draw afterwards.
+- Shaders: `LightTexture.hlsl` is precompiled with fxc by the `CompileDungeonHackShaders` target in `DungeonHack.Assets.targets` into `Shaders\LightTexture.{vs,ps,hs,ds}.cso` (shader errors fail the build). `LightShader` loads the .cso when present and up to date, otherwise compiles the .hlsl at runtime.
+- The duplicate `Renderer/` folder and the uncompiled `SoftwareRenderer` copies were removed; the live renderers are in `Renderers/`.
+- Not done: merging geometry into shared vertex/index buffers (every polygon owns its own buffers, so it needs a geometry rebuild).
 
 ## MazeEditor
 
