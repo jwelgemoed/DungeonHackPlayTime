@@ -63,21 +63,21 @@ namespace DungeonHack.DirectX
 
             var fileName = basePath + @"\Shaders\LightTexture.hlsl";
 
-            var bytecode = ShaderBytecode.CompileFromFile(fileName, "LightVertexShader", "vs_5_0", GetShaderFlags());
+            var bytecode = LoadShader(fileName, "vs", "LightVertexShader", "vs_5_0");
             _vertexShader = new VertexShader(_device, bytecode);
 
             _layout = new InputLayout(_device, bytecode, _elements);
             bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(fileName, "LightPixelShader", "ps_5_0", GetShaderFlags());
+            bytecode = LoadShader(fileName, "ps", "LightPixelShader", "ps_5_0");
             _pixelShader = new PixelShader(_device, bytecode);
             bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(fileName, "HS", "hs_5_0", GetShaderFlags());
+            bytecode = LoadShader(fileName, "hs", "HS", "hs_5_0");
             _hullShader = new HullShader(_device, bytecode);
             bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(fileName, "DS", "ds_5_0", GetShaderFlags());
+            bytecode = LoadShader(fileName, "ds", "DS", "ds_5_0");
             _domainShader = new DomainShader(_device, bytecode);
             bytecode.Dispose();
 
@@ -127,7 +127,21 @@ namespace DungeonHack.DirectX
             BindDeferredContexts(_vertexShader, _pixelShader, _hullShader, _domainShader);
         }
 
-            private static ShaderFlags GetShaderFlags()
+        // Prefers the .cso produced at build time (see DungeonHack.Assets.targets); falls back to compiling the .hlsl.
+        private static ShaderBytecode LoadShader(string hlslPath, string stage, string entryPoint, string profile)
+        {
+            var csoPath = System.IO.Path.ChangeExtension(hlslPath, "." + stage + ".cso");
+
+            if (System.IO.File.Exists(csoPath) &&
+                System.IO.File.GetLastWriteTimeUtc(csoPath) >= System.IO.File.GetLastWriteTimeUtc(hlslPath))
+            {
+                return new ShaderBytecode(System.IO.File.ReadAllBytes(csoPath));
+            }
+
+            return ShaderBytecode.CompileFromFile(hlslPath, entryPoint, profile, GetShaderFlags()).Bytecode;
+        }
+
+        private static ShaderFlags GetShaderFlags()
             {
         #if DEBUG
                 return ShaderFlags.Debug | ShaderFlags.SkipOptimization;
