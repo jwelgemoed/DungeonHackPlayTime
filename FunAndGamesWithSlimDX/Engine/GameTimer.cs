@@ -48,12 +48,14 @@ namespace FunAndGamesWithSharpDX.Engine
 
         public void Reset()
         {
-            long _currTime = _stopwatch.ElapsedTicks;
-            _baseTime = _currTime;
-            _prevTime = _currTime;
+            _stopwatch.Restart();
+            _baseTime = 0;
+            _pausedTime = 0;
+            _currTime = 0;
+            _prevTime = 0;
             _stopTime = 0;
             _stopped = false;
-            _stopwatch.Reset();
+            DeltaTime = 0.0;
         }
 
         public void Stop()

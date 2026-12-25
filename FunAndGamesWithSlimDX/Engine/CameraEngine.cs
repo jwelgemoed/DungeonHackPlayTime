@@ -1,7 +1,6 @@
 ﻿using FunAndGamesWithSharpDX.DirectX;
 using SharpDX.Direct3D11;
 using SharpDX.Multimedia;
-using SharpDX.RawInput;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -13,28 +12,23 @@ using FunAndGamesWithSharpDX.Entities;
 
 namespace FunAndGamesWithSharpDX.Engine
 {
-    public abstract class CameraEngine : DungeonHack.Engine.Engine, IDisposable
+    public abstract class CameraEngine : DungeonHack.Engine.Engine
     {
-        private float _previousMouseX;
-        private float _previousMouseY;
-        private readonly Point _centerPoint;
+        private const float MouseLookSensitivity = 0.02f;
+        private bool _ignoreNextMouseMove;
+        private bool _disposed;
         private int currentTechId = 0;
-        private bool _flashLightOn = true;
-        
-        public CameraEngine(float cameraHeight, bool restrictMovementPlaneXZ)
+
+        public CameraEngine(ICamera camera)
         {
-            Camera = new Camera()
-            {
-                RestrictMovementPlaneXZ = restrictMovementPlaneXZ,
-                Height = cameraHeight
-            };
+            Camera = camera;
 
             Form.KeyDown += KeyDown;
             Form.KeyUp += KeyUp;
-            SharpDX.RawInput.Device.RegisterDevice(UsagePage.Generic, UsageId.GenericMouse, DeviceFlags.None);
-            SharpDX.RawInput.Device.MouseInput += MoveMouse;
+            Form.MouseMove += MoveMouse;
+            Form.MouseDown += MoveMouseInteractive;
 
-            _centerPoint = Form.PointToScreen(new Point(Form.ClientSize.Width / 2, Form.ClientSize.Height / 2));
+            ConfigManager.FieldOfView = 4.0f;
         }
 
         public void Start()
@@ -42,239 +36,314 @@ namespace FunAndGamesWithSharpDX.Engine
             Cursor.Hide();
         }
 
-        public void Dispose()
+        protected override void Dispose(bool disposing)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (!disposing)
+            {
+                return;
+            }
+
             Form.KeyUp -= KeyUp;
             Form.KeyDown -= KeyDown;
-            SharpDX.RawInput.Device.MouseInput -= MoveMouse;
+            Form.MouseMove -= MoveMouse;
+            Form.MouseDown -= MoveMouseInteractive;
             Cursor.Show();
+
+            _disposed = true;
+            base.Dispose(disposing);
         }
 
         protected void KeyDown(object sender, KeyEventArgs e)
         {
-            if ((e.KeyCode == Keys.Up) || (e.KeyCode == Keys.W))
+            if (HandleMovementKeyDown(e.KeyCode))
             {
-                Camera.CurrentMoveState.MoveForward = true;
+                return;
             }
-            else if ((e.KeyCode == Keys.Down) || (e.KeyCode == Keys.S))
-            {
-                Camera.CurrentMoveState.MoveBackward = true;
-            }
-            else if ((e.KeyCode == Keys.Left) || (e.KeyCode == Keys.A))
-            {
-                Camera.CurrentMoveState.MoveLeft = true;
-            }
-            else if ((e.KeyCode == Keys.Right) || (e.KeyCode == Keys.D))
-            {
-                Camera.CurrentMoveState.MoveRight = true;
-            }
-            else if (e.KeyCode == Keys.Q)
-            {
-                Camera.CurrentMoveState.MoveUp = true;
-            }
-            else if (e.KeyCode == Keys.Z)
-            {
-                Camera.CurrentMoveState.MoveDown = true;
-            }
-            else if (e.KeyCode == Keys.Add)
-            {
-                Camera.Speed += 0.05f;
-            }
-            else if (e.KeyCode == Keys.Subtract)
-            {
-                Camera.Speed -= 0.05f;
-            }
-            else if (e.KeyCode == Keys.R)
-            {
-                Camera.ResetCamera();
-            }
-            else if (e.KeyCode == Keys.F)
-            {
-                ConfigManager.SpotlightOn = !ConfigManager.SpotlightOn;
-            }
-            else if (e.KeyCode == Keys.CapsLock)
-            {
-                currentTechId = (currentTechId + 1) % 3;
 
-                if ((ShaderTechnique) currentTechId == ShaderTechnique.WireFrame)
+            HandleDebugKeyDown(e.KeyCode);
+        }
+
+        private bool HandleMovementKeyDown(Keys keyCode)
+        {
+            switch (keyCode)
+            {
+                case Keys.W:
+                    Camera.CurrentMoveState.MoveForward = true;
+                    return true;
+                case Keys.S:
+                    Camera.CurrentMoveState.MoveBackward = true;
+                    return true;
+                case Keys.Left:
+                case Keys.A:
+                    Camera.CurrentMoveState.MoveLeft = true;
+                    return true;
+                case Keys.Right:
+                case Keys.D:
+                    Camera.CurrentMoveState.MoveRight = true;
+                    return true;
+                case Keys.Q:
+                    Camera.CurrentMoveState.MoveUp = true;
+                    return true;
+                case Keys.Z:
+                    Camera.CurrentMoveState.MoveDown = true;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void HandleDebugKeyDown(Keys keyCode)
+        {
+            switch (keyCode)
+            {
+                case Keys.Up:
+                    ConfigManager.FieldOfView -= 0.25f;
+                    break;
+                case Keys.Down:
+                    ConfigManager.FieldOfView += 0.25f;
+                    break;
+                case Keys.Add:
+                    Camera.Speed += 0.05f;
+                    _console.WriteLine($"Speed: { Camera.Speed }");
+                    break;
+                case Keys.Subtract:
+                    Camera.Speed -= 0.05f;
+                    _console.WriteLine($"Speed: { Camera.Speed }");
+                    break;
+                case Keys.R:
+                    Camera.ResetCamera();
+                    break;
+                case Keys.F:
+                    ConfigManager.SpotlightOn = !ConfigManager.SpotlightOn;
+                    break;
+                case Keys.CapsLock:
                 {
-                    Renderer.SetRasterizerState(FillMode.Wireframe, CullMode.Back);
+                    currentTechId = (currentTechId + 1) % 3;
+
+                    if ((ShaderTechnique) currentTechId == ShaderTechnique.WireFrame)
+                    {
+                        Renderer.SetRasterizerState(FillMode.Wireframe, CullMode.Back);
+                    }
+                    else
+                    {
+                        Renderer.SetRasterizerState(FillMode.Solid, CullMode.Back);
+                    }
+
+                    break;
                 }
-                else
+                case Keys.F2:
+                    Camera.ToggleTopDownView();
+                    break;
+                case Keys.F3:
+                    ConfigManager.AutomapZoomFactor += 0.25f;
+                    break;
+                case Keys.F4:
+                    ConfigManager.AutomapZoomFactor -= 0.25f;
+                    break;
+                case Keys.F5:
+                    ConfigManager.DrawDepthBuffer = !ConfigManager.DrawDepthBuffer;
+                    break;
+                case Keys.I:
+                    ConfigManager.SpotLightFactor++;
+                    break;
+                case Keys.U:
+                    ConfigManager.SpotLightFactor--;
+                    break;
+                case Keys.O:
+                    ConfigManager.SpotLightRange -= 10;
+                    break;
+                case Keys.P:
+                    ConfigManager.SpotLightRange += 10;
+                    break;
+                case Keys.G:
                 {
-                    Renderer.SetRasterizerState(FillMode.Solid, CullMode.Back);
+                    ConfigManager.SpotLightAttentuationA -= 1.0f;
+
+                    if (ConfigManager.SpotLightAttentuationA <= 0)
+                        ConfigManager.SpotLightAttentuationA = 0;
+                    break;
                 }
-            }
-            else if (e.KeyCode == Keys.F2)
-            {
-                Camera.ToggleTopDownView();
-            }
-            else if (e.KeyCode == Keys.I)
-            {
-                ConfigManager.SpotLightFactor++;
-            }
-            else if (e.KeyCode == Keys.U)
-            {
-                ConfigManager.SpotLightFactor--;
-            }
-            else if (e.KeyCode == Keys.O)
-            {
-                ConfigManager.SpotLightRange -= 10;
-            }
-            else if (e.KeyCode == Keys.P)
-            {
-                ConfigManager.SpotLightRange += 10;
-            }
-            else if (e.KeyCode == Keys.G)
-            {
-                ConfigManager.SpotLightAttentuationA -= 1.0f;
+                case Keys.H:
+                    ConfigManager.SpotLightAttentuationA += 1.0f;
+                    break;
+                case Keys.J:
+                {
+                    ConfigManager.SpotLightAttentuationB -= 1.0f;
 
-                if (ConfigManager.SpotLightAttentuationA <= 0)
-                    ConfigManager.SpotLightAttentuationA = 0;
-            }
-            else if (e.KeyCode == Keys.H)
-            {
-                ConfigManager.SpotLightAttentuationA += 1.0f;
-            }
-            else if (e.KeyCode == Keys.J)
-            {
-                ConfigManager.SpotLightAttentuationB -= 1.0f;
+                    if (ConfigManager.SpotLightAttentuationB <= 0)
+                        ConfigManager.SpotLightAttentuationB = 0;
+                    break;
+                }
+                case Keys.K:
+                    ConfigManager.SpotLightAttentuationB += 1.0f;
+                    break;
+                case Keys.L:
+                {
+                    ConfigManager.SpotLightAttentuationC -= 1.0f;
 
-                if (ConfigManager.SpotLightAttentuationB <= 0)
-                    ConfigManager.SpotLightAttentuationB = 0;
-            }
-            else if (e.KeyCode == Keys.K)
-            {
-                ConfigManager.SpotLightAttentuationB += 1.0f;
-            }
-            else if (e.KeyCode == Keys.L)
-            {
-                ConfigManager.SpotLightAttentuationC -= 1.0f;
-
-                if (ConfigManager.SpotLightAttentuationC <= 0)
-                    ConfigManager.SpotLightAttentuationC = 0;
-            }
-            else if (e.KeyCode == Keys.OemSemicolon)
-            {
-                ConfigManager.SpotLightAttentuationC += 1.0f;
-            }
-            else if (e.KeyCode == Keys.V)
-            {
-                ConfigManager.FogStart -=5;
-                _console.WriteLine($"Fog Start: {ConfigManager.FogStart}");
-            }
-            else if (e.KeyCode == Keys.B)
-            {
-                ConfigManager.FogStart +=5;
-                _console.WriteLine($"Fog Start: {ConfigManager.FogStart}");
-            }
-            else if (e.KeyCode == Keys.N)
-            {
-                ConfigManager.FogEnd -= 5;
-                _console.WriteLine($"Fog End: {ConfigManager.FogEnd}");
-            }
-            else if (e.KeyCode == Keys.M)
-            {
-                ConfigManager.FogEnd += 5;
-                _console.WriteLine($"Fog End: {ConfigManager.FogEnd}");
-            }
-            else if (e.KeyCode == Keys.D1)
-            {
-                if (ConfigManager.UseNormalMap == 1)
+                    if (ConfigManager.SpotLightAttentuationC <= 0)
+                        ConfigManager.SpotLightAttentuationC = 0;
+                    break;
+                }
+                case Keys.OemSemicolon:
+                    ConfigManager.SpotLightAttentuationC += 1.0f;
+                    break;
+                case Keys.V:
+                    ConfigManager.FogStart -=5;
+                    _console.WriteLine($"Fog Start: {ConfigManager.FogStart}");
+                    break;
+                case Keys.B:
+                    ConfigManager.FogStart +=5;
+                    _console.WriteLine($"Fog Start: {ConfigManager.FogStart}");
+                    break;
+                case Keys.N:
+                    ConfigManager.FogEnd -= 5;
+                    _console.WriteLine($"Fog End: {ConfigManager.FogEnd}");
+                    break;
+                case Keys.M:
+                    ConfigManager.FogEnd += 5;
+                    _console.WriteLine($"Fog End: {ConfigManager.FogEnd}");
+                    break;
+                case Keys.D1 when ConfigManager.UseNormalMap == 1:
                     ConfigManager.UseNormalMap = 0;
-                else
+                    break;
+                case Keys.D1 when ConfigManager.UseNormalMap == 0:
                     ConfigManager.UseNormalMap = 1;
-            }
-            else if (e.KeyCode == Keys.Space)
-            {
-                if (ApplicationStateEngine.CurrentState != ApplicationStateEnum.Interactive)
-                {
+                    break;
+                case Keys.D2:
+                    ConfigManager.OcclussionCulling = !ConfigManager.OcclussionCulling;
+                    _console.WriteLine($"Occlussion culling : {ConfigManager.OcclussionCulling.ToString()}");
+                    break;
+                case Keys.D3 when ConfigManager.FogEnabled == 1:
+                    ConfigManager.FogEnabled = 0;
+                    _console.WriteLine($"Fog enabled : {ConfigManager.FogEnabled}");
+                    break;
+                case Keys.D3 when ConfigManager.FogEnabled == 0:
+                    ConfigManager.FogEnabled = 1;
+                    _console.WriteLine($"Fog enabled : {ConfigManager.FogEnabled}");
+                    break;
+                case Keys.Space when ApplicationStateEngine.CurrentState != ApplicationStateEnum.Interactive:
                     ApplicationStateEngine.CurrentState = ApplicationStateEnum.Interactive;
-                    SharpDX.RawInput.Device.MouseInput -= MoveMouse;
-                    SharpDX.RawInput.Device.MouseInput += MoveMouseInteractive;
                     Cursor.Show();
-                }
-                else
-                {
+                    break;
+                case Keys.Space:
                     Cursor.Hide();
-                    SharpDX.RawInput.Device.MouseInput -= MoveMouseInteractive;
-                    SharpDX.RawInput.Device.MouseInput += MoveMouse;
                     ApplicationStateEngine.CurrentState = ApplicationStateEnum.Normal;
-                }
+                    break;
             }
         }
 
         protected void KeyUp(object sender, KeyEventArgs e)
         {
-            if ((e.KeyCode == Keys.Up) || (e.KeyCode == Keys.W))
+            HandleMovementKeyUp(e.KeyCode);
+        }
+
+        private void HandleMovementKeyUp(Keys keyCode)
+        {
+            if ((keyCode == Keys.Up) || (keyCode == Keys.W))
             {
                 Camera.CurrentMoveState.MoveForward = false;
             }
-            else if ((e.KeyCode == Keys.Down) || (e.KeyCode == Keys.S))
+            else if ((keyCode == Keys.Down) || (keyCode == Keys.S))
             {
                 Camera.CurrentMoveState.MoveBackward = false;
             }
-            else if ((e.KeyCode == Keys.Left) || (e.KeyCode == Keys.A))
+            else if ((keyCode == Keys.Left) || (keyCode == Keys.A))
             {
                 Camera.CurrentMoveState.MoveLeft = false;
             }
-            else if ((e.KeyCode == Keys.Right) || (e.KeyCode == Keys.D))
+            else if ((keyCode == Keys.Right) || (keyCode == Keys.D))
             {
                 Camera.CurrentMoveState.MoveRight = false;
             }
-            else if (e.KeyCode == Keys.Q)
+            else if (keyCode == Keys.Q)
             {
                 Camera.CurrentMoveState.MoveUp = false;
             }
-            else if (e.KeyCode == Keys.Z)
+            else if (keyCode == Keys.Z)
             {
                 Camera.CurrentMoveState.MoveDown = false;
             }
-            else if (e.KeyCode == Keys.Add)
+            else if (keyCode == Keys.Add)
             {
                 Camera.CurrentMoveState.IncreaseSpeed = false;
             }
-            else if (e.KeyCode == Keys.Subtract)
+            else if (keyCode == Keys.Subtract)
             {
                 Camera.CurrentMoveState.DecreaseSpeed = false;
             }
-            else if (e.KeyCode == Keys.R)
+            else if (keyCode == Keys.R)
             {
                 Camera.CurrentMoveState.ResetPosition = false;
             }
-            else if (e.KeyCode == Keys.PageDown)
+            else if (keyCode == Keys.PageDown)
             {
                 Camera.DecreaseTopdownviewHeight();
             }
-            else if (e.KeyCode == Keys.PageUp)
+            else if (keyCode == Keys.PageUp)
             {
                 Camera.IncreaseTopdownviewHeight();
             }
         }
 
-        protected void MoveMouse(object sender, MouseInputEventArgs e)
+        protected void MoveMouse(object sender, MouseEventArgs e)
         {
-            Camera.RelativeX = (e.X - _previousMouseX) * 0.1f;
-            Camera.RelativeY = (e.Y - _previousMouseY) * 0.1f;
+            if (ApplicationStateEngine.CurrentState == ApplicationStateEnum.Interactive)
+                return;
 
-            _previousMouseX = -e.X;
-            _previousMouseY = -e.Y;
-            Cursor.Position = _centerPoint;
+            var centerX = Form.ClientSize.Width / 2;
+            var centerY = Form.ClientSize.Height / 2;
+            var centerPoint = Form.PointToScreen(new Point(centerX, centerY));
+            var deltaX = e.X - centerX;
+            var deltaY = e.Y - centerY;
+
+            if (_ignoreNextMouseMove)
+            {
+                _ignoreNextMouseMove = false;
+                return;
+            }
+
+            if (Math.Abs(deltaX) <= 1)
+                deltaX = 0;
+
+            if (Math.Abs(deltaY) <= 1)
+                deltaY = 0;
+
+            if (deltaX == 0 && deltaY == 0)
+                return;
+
+            Camera.RelativeX = deltaX * MouseLookSensitivity;
+            Camera.RelativeY = deltaY * MouseLookSensitivity;
+            _ignoreNextMouseMove = true;
+            Cursor.Position = centerPoint;
 
             //Player.Rotate();
             Camera.Rotate(Camera.RelativeX, Camera.RelativeY);
 
-            if (e.ButtonFlags == MouseButtonFlags.Button1Down)
+            if ((e.Button & MouseButtons.Left) == MouseButtons.Left)
             {
                 OnFirePrimary();
+            }
+
+            if ((e.Button & MouseButtons.Right) == MouseButtons.Right)
+            {
+                OnFireSecondary();
             }
         }
 
         protected abstract void OnFirePrimary();
 
-        protected void MoveMouseInteractive(object sender, MouseInputEventArgs e)
+        protected abstract void OnFireSecondary();
+
+        protected void MoveMouseInteractive(object sender, MouseEventArgs e)
         {
-            if (e.ButtonFlags == MouseButtonFlags.Button1Down)
+            if (ApplicationStateEngine.CurrentState == ApplicationStateEnum.Interactive &&
+                (e.Button & MouseButtons.Left) == MouseButtons.Left)
             {
                 var point = Cursor.Position;
 

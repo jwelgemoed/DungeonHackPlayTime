@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using DungeonHack.Automap;
 using DungeonHack.DirectX;
 using DungeonHack.Entities;
 using DungeonHack.OcclusionCulling;
@@ -22,7 +22,7 @@ namespace DungeonHack.Engine
     /// <summary>
     /// Engine class : main class responsible for doing all engine related work
     /// </summary>
-    public abstract class Engine
+    public abstract class Engine : IDisposable
     {
         protected RenderForm Form = new RenderForm();
         protected Renderer Renderer = new Renderer();
@@ -30,7 +30,7 @@ namespace DungeonHack.Engine
         protected InteractiveEngine InteractiveEngine = new InteractiveEngine();
         protected LightShader Shader;
         protected readonly GameTimer Timer = new GameTimer();
-        protected Camera Camera;
+        protected ICamera Camera;
         protected SoundManager SoundManager;
         private bool _hasInitialized = false;
         protected int MouseSensitivity;
@@ -41,11 +41,6 @@ namespace DungeonHack.Engine
         static private int _frameCount = 0;
         static private float _timeElapsedForStats = 0.0f;
         static private float _timeElapsedForDisplay = 0.0f;
-
-        private long _updateTime;
-        private long _drawTime;
-
-        private bool ShutDownAllTasks;
 
         protected Stopwatch _stopwatch = new Stopwatch();
 
@@ -81,7 +76,7 @@ namespace DungeonHack.Engine
 
         public void Initialize()
         {
-            Form.StartPosition = FormStartPosition.CenterScreen;
+            Form.StartPosition = FormStartPosition.WindowsDefaultLocation;
             Form.KeyDown += HandleOptionsKeyPress;
             Form.KeyDown += OnKeyDown;
 
@@ -96,6 +91,8 @@ namespace DungeonHack.Engine
                 Form.StartPosition = FormStartPosition.CenterScreen;
             }
 
+            ConfigManager.ScreenFar = 1000;
+
             MouseSensitivity = ConfigManager.MouseSensitivity;
             Renderer.ScreenNear = ConfigManager.ScreenNear;
             Renderer.ScreenFar = ConfigManager.ScreenFar;
@@ -103,7 +100,7 @@ namespace DungeonHack.Engine
             Renderer.Height = ConfigManager.ScreenHeight;
             Renderer.Use4XMSAA = ConfigManager.Use4XMSAA;
             Renderer.FullScreen = ConfigManager.FullScreen;
-            Renderer.Initialize(Form.Handle, 4);
+            Renderer.Initialize(Form.Handle, ConfigManager.RenderingThreadCount);
 
             Renderer2D.Initialize(Renderer);
 
@@ -114,7 +111,7 @@ namespace DungeonHack.Engine
             Shader = new LightShader(Renderer);
             Shader.Initialize();
 
-            SpriteRenderer.Initialize(Renderer.Device);
+            SpriteRenderer.Initialize(Renderer);
             FontRenderer.Initialize(Renderer.Device, "Arial", FontWeight.Normal, FontStyle.Normal, FontStretch.Normal, 12);
 
             _console = new FunAndGamesWithSharpDX.Entities.Console(null, new Vector2(Form.Width - 300, -250),
@@ -123,10 +120,11 @@ namespace DungeonHack.Engine
             ApplicationStateEngine.CurrentState = ApplicationStateEnum.Normal;
             _hasInitialized = true;
 
-            sprite = new Sprite(Renderer.Device, "crate2_diffuse.bmp", 0, 0, 100, 100);
+            sprite = new Sprite(Renderer.Device, "crate2_diffuse.png", 0, 0, 100, 100);
 
             SoundManager = new SoundManager();
-            SoundManager.Initialize(Form.Handle);
+
+            //SoundManager.Initialize(Form.Handle);
         }
 
         public virtual void Run()
@@ -137,54 +135,18 @@ namespace DungeonHack.Engine
             InitializeScene();
 
             DepthBufferRenderer.Setup(Renderer);
+            
+            AutomapRenderer.Setup(Renderer, 300, 300);
 
             Timer.Start();
 
-            Task PreRenderTask = new Task(PreRenderLoop);
-            Task UpdateSceneTask = new Task(UpdateSceneLoop);
-
-            PreRenderTask.Start();
-
-            SoundManager.PlayAmbient();
+            //SoundManager.PlayAmbient();
 
             RenderLoop.Run(Form, MainLoop);
-
-            Task.WaitAll(PreRenderTask); 
 
             Timer.Stop();
 
             Shutdown();
-        }
-
-        private void PreRenderLoop()
-        {
-            while (!ShutDownAllTasks)
-            {
-                switch (ApplicationStateEngine.CurrentState)
-                {
-                    case ApplicationStateEnum.Normal:
-                        PreRenderScene();
-                        break;
-                    default:
-                        break;
-                }
-            }
-        }
-
-        private void UpdateSceneLoop()
-        {
-            while (!ShutDownAllTasks)
-            {
-                switch (ApplicationStateEngine.CurrentState)
-                {
-                    case ApplicationStateEnum.Normal:
-                        UpdateScene();
-                        DepthBufferRenderer.RenderToScreen(Renderer2D);
-                        break;
-                    default:
-                        break;
-                }
-            }
         }
 
         private void MainLoop()
@@ -193,7 +155,6 @@ namespace DungeonHack.Engine
             {
                 case ApplicationStateEnum.Shutdown:
                     Form.Close();
-                    ShutDownAllTasks = true;
                     return;
 
                 case ApplicationStateEnum.Normal:
@@ -211,15 +172,19 @@ namespace DungeonHack.Engine
 
                         UpdateScene();
 
+                        if (ConfigManager.OcclussionCulling)
+                        {
+                            PreRenderScene();
+                        }
+
                         Renderer.ImmediateContext.ClearRenderTargetView(Renderer.RenderTarget, Colors.Black);
                         Renderer.ImmediateContext.ClearDepthStencilView(Renderer.DepthStencilView, DepthStencilClearFlags.Depth, 1.0f, 0);
 
                         _stopwatch.Restart();
 
-                        DrawScene();
+                        RenderWorldPass();
+                        RenderOverlayPass();
 
-                        DisplayConsoleInformation();
-                        //DepthBufferRenderer.RenderToScreen(Renderer2D);
                         Renderer.SwapChain.Present(ConfigManager.VSync, PresentFlags.None);
 
                         _stopwatch.Stop();
@@ -231,7 +196,6 @@ namespace DungeonHack.Engine
 
                     //Task.WaitAll(drawSceneTask);//updateTask, drawSceneTask);
 
-                    _updateTime = _stopwatch.ElapsedMilliseconds;
                     break;
 
                 case ApplicationStateEnum.OpenSettings:
@@ -241,6 +205,26 @@ namespace DungeonHack.Engine
                     Timer.Tick();
                     break;
             }
+        }
+
+        private void RenderWorldPass()
+        {
+            Renderer.BeginGeometryPass();
+            DrawScene();
+        }
+
+        private void RenderOverlayPass()
+        {
+            Renderer.BeginOverlayPass();
+            DisplayConsoleInformation();
+            AutomapRenderer.RenderToScreen(Renderer2D, GetSceneMeshes(), Camera);
+
+            if (ConfigManager.DrawDepthBuffer)
+            {
+                DepthBufferRenderer.RenderToScreen(Renderer2D);
+            }
+
+            Renderer.BeginGeometryPass();
         }
 
         private void ShowMouseCursor()
@@ -311,9 +295,12 @@ namespace DungeonHack.Engine
             {
                 _timeElapsedForDisplay += 1.00f; //0.25 quarter of a second, 1.0 = second
 
-                //Form.Text = $"FPS : {_frameRateStats.FramesPerSecond} Game Time : {(int)Timer.TotalTime()}";
+                Form.Text = $"FPS : {_frameRateStats.FramesPerSecond} Game Time : {(int)Timer.TotalTime()}";
                 _console.WriteLine(Form.Text);
                 _console.WriteLine("Mesh rendered : " + _meshRenderedCount + " from " + GetSceneMeshes().Count);
+                _console.WriteLine("Number of Constant Buffers : " + GlobalItemCount.ConstantBufferCount);
+                _console.WriteLine("Number of Vertex Buffers : " + GlobalItemCount.VertexBufferCount);
+                _console.WriteLine($"Camera Position: (X:{Camera.EyeAt.X};Y:{Camera.EyeAt.Y};Z:{Camera.EyeAt.Z})");
 
                 //var cameraPosition = Camera.GetPosition();
                 //_console.WriteLine($"Camera Position: X: {cameraPosition.X}, Y: {cameraPosition.Y}, Z: {cameraPosition.Z}");
@@ -324,8 +311,6 @@ namespace DungeonHack.Engine
                 //var meshPosition = GetSceneMeshes()[0].VertexData[0].Position;
                 //_console.WriteLine($"Mesh 0 Position: X: {meshPosition.X}, Y:{meshPosition.Y}, Z: {meshPosition.Z}");
 
-                //_console.WriteLine($"Update time in ticks: {_updateTime}");
-                //_console.WriteLine($"Draw time in ticks: {_drawTime}");
             }
             _console.Draw();
         }
@@ -339,9 +324,25 @@ namespace DungeonHack.Engine
 
         public virtual void Shutdown()
         {
+            Dispose();
+        }
+
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!disposing)
+            {
+                return;
+            }
+
             SpriteRenderer.Dispose();
-            Renderer.Dispose();
-            Shader.Dispose();
+            Renderer?.Dispose();
+            Shader?.Dispose();
         }
     }
 }

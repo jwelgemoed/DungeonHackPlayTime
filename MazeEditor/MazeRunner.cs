@@ -4,13 +4,13 @@ using DungeonHack.DataDictionaries;
 using DungeonHack.DirectX;
 using DungeonHack.Engine;
 using DungeonHack.Entities;
+using DungeonHack.Entities.AreaEffect;
 using DungeonHack.Entities.Projectiles;
 using DungeonHack.Lights;
 using DungeonHack.OcclusionCulling;
-using DungeonHack.Quadtree;
-using DungeonHack.QuadTree;
+using DungeonHack.Octree;
+using DungeonHack.OcTree;
 using DungeonHack.Renderers;
-using DungeonHack.Sound;
 using FunAndGamesWithSharpDX.Engine;
 using FunAndGamesWithSharpDX.Entities;
 using SharpDX;
@@ -23,36 +23,35 @@ namespace MazeEditor
     public class MazeRunner : CameraEngine, IDisposable
     {
         public List<Polygon> Meshes;
-        private Vector3 _startingPosition;
         private Material _wallMaterial;
-        private PointLight _pointLight;
-        private PointLight _pointLight2;
-        private PointLight _pointLight3;
+        private DungeonHack.Lights.PointLight _pointLight;
+        private DungeonHack.Lights.PointLight _pointLight2;
         private DirectionalLight _directionalLight;
-        private Spotlight _spotlight;
-        private QuadTreeRenderer _quadTreeRenderer;
-        private QuadTreeCollisionDetector _quadTreeCollisionDetector;
-        private QuadTreeTraverser _quadTreeTraverser;
-        private QuadTreeDepthRenderer _quadTreeDepthRenderer;
+
+        private OcTreeRenderer _ocTreeRenderer;
+        private OcTreeCollisionDetector _ocTreeCollisionDetector;
+        private OcTreeTraverser _ocTreeTraverser;
+        private OcTreeDepthRenderer _ocTreeDepthRenderer;
+
         private ProjectileManager _projectileManager;
+        private AreaEffectManager _areaEffectManager;
+        private HaloOfLight _haloOfLight;
+        private bool _halofOfLightAddedState;
         private PolygonRenderer _polygonRenderer;
         private BoundingBoxRenderer _boundingBoxRenderer;
         private PolygonBuilder _polygonBuilder;
         private RenderedItems _renderedItems;
-        private SoundManager _soundManager;
-        private Matrix _viewProjectionMatrix;
-        private ItemRegistry _itemRegistry;
 
-        public QuadTreeNode QuadTreeNode { get; internal set; }
-        public IEnumerable<QuadTreeNode> QuadTreeLeafNodes { get; internal set; }
+        public OcTreeNode OcTreeNode { get; internal set; }
+
+        public IEnumerable<OcTreeNode> OcTreeLeafNodes { get; internal set; }
 
         public Dungeon Dungeon { get; set; }
 
         private Vector3 initialPos;
-        private float timeupdate;
-        private Item _catItem;
+        private double timeupdate;
 
-        public MazeRunner() : base(8.0f, true)
+        public MazeRunner(ICamera camera) : base(camera)
         {
             _wallMaterial = new Material()
             {
@@ -80,10 +79,10 @@ namespace MazeEditor
 
         public override void PreRenderScene()
         {
-            if (QuadTreeNode == null || _frustrum == null || Camera == null)
+            if (OcTreeNode == null || _frustrum == null || Camera == null)
                 return;
 
-            _quadTreeDepthRenderer.DrawDepthQuadTree(QuadTreeNode, _frustrum, Camera);
+            _ocTreeDepthRenderer.DrawDepthOcTree(OcTreeNode, _frustrum, Camera);
         }
 
         public override void DrawScene()
@@ -94,27 +93,20 @@ namespace MazeEditor
 
             //Do the light rendering
             _projectileManager.RenderProjectiles();
+            _areaEffectManager.RenderAreaOfEffects();
             LightEngine.RenderLights(base.Shader);
             
             _meshRenderedCount = 0;
             base._stopwatch.Restart();
 
-            _quadTreeRenderer.DrawQuadTree(QuadTreeNode, _frustrum, Camera);
-
-            _meshRenderedCount = _quadTreeRenderer.MeshesRendered;
-
-            //Draw items in world;
-
-            foreach (var item in _itemRegistry.GetItems())
-            {
-                //_polygonRenderer.Render(item.Polygon, ref _meshRenderedCount);
-            }
+            _ocTreeRenderer.DrawOcTree(OcTreeNode, _frustrum, Camera);
+            _meshRenderedCount = _ocTreeRenderer.MeshesRendered;
         }
 
         public override void UpdateScene()
         {
-           // _quadTreeCollisionDetector.Camera = Camera;
-            _quadTreeCollisionDetector.CurrentNode = _quadTreeTraverser.FindCurrentCameraLeafNode(Camera);
+            _ocTreeCollisionDetector.CurrentNode = _ocTreeTraverser.FindCurrentCameraLeafNode(Camera);
+            
             _projectileManager.UpdateProjectiles();
 
             base.UpdateScene();
@@ -123,7 +115,7 @@ namespace MazeEditor
             Vector3 lightPos2 = initialPos;
             lightPos2.Y += 8.0f;
 
-            //if (Timer.TotalTime() - timeupdate >= 0.1f)
+            if (Timer.TotalTime() - timeupdate >= 0.01f)
             {
                 var factor = (32 * (float)Math.Sin(timeupdate));
                 lightPos.X = lightPos.X + factor;
@@ -134,7 +126,7 @@ namespace MazeEditor
                 lightPos2.X = lightPos2.X + factor2;
                 lightPos2.Y = factor2/2;
 
-                timeupdate += 0.1f;
+                timeupdate += 0.01f;
             }
 
             if (ConfigManager.SpotlightOn)
@@ -153,10 +145,10 @@ namespace MazeEditor
                         ConfigManager.SpotLightAttentuationC)
                 };
 
-                LightEngine.AddSpotLight(spotlight);
+                LightEngine.SetSpotLight(0, spotlight);
             }
 
-            _pointLight = new PointLight()
+            _pointLight = new DungeonHack.Lights.PointLight()
             {
                 //Diffuse = new Color4(0.5f, 0.0f, 0.0f, 1.0f),
                 //Ambient = new Color4(5.0f, 1.0f, 1.0f, 1.0f),
@@ -169,7 +161,7 @@ namespace MazeEditor
                 Attentuation = new Vector3(0.0f, 0.1f, 0.0f)
             };
 
-            _pointLight2 = new PointLight()
+            _pointLight2 = new DungeonHack.Lights.PointLight()
             {
                 //Diffuse = new Color4(0.0f, 0.0f, 0.5f, 1.0f),
                 //Ambient = new Color4(1.0f, 1.0f, 5.0f, 1.0f),
@@ -182,19 +174,8 @@ namespace MazeEditor
                 Attentuation = new Vector3(0.0f, 0.1f, 0.0f)
             };
 
-            _pointLight3 = new PointLight
-            {
-                Diffuse = new Color4(0.0f, 15.0f, 0.0f, 1.0f),
-                Ambient = new Color(),
-                Specular = new Color4(0.1f, 5.1f, 0.1f, 0.1f),
-                Position = Camera.GetPosition(),
-                Range = 256.0f,
-                Attentuation = new Vector3(0.0f, 0.1f, 0.0f)
-            };
-
-            LightEngine.AddPointLight(_pointLight);
-            LightEngine.AddPointLight(_pointLight2);
-            //LightEngine.AddPointLight(_pointLight3);
+            LightEngine.SetPointLight(0, _pointLight);
+            LightEngine.SetPointLight(1, _pointLight2);
         }
 
         public override List<Polygon> GetSceneMeshes()
@@ -210,7 +191,7 @@ namespace MazeEditor
         public override void InitializeScene()
         {
             var textureDictionary = new TextureDictionary(base.Renderer.Device);
-            textureDictionary.AddAllTextureFromPath(@"C:\git\DungeonHackPlayTime\FunAndGamesWithSlimDX\Resources");
+            textureDictionary.AddAllTexturesFromPathNoOrder(ConfigManager.ResolveResourcePath());
 
             var materialDictionary = new MaterialDictionary();
             materialDictionary.AddMaterial(_wallMaterial);
@@ -227,20 +208,22 @@ namespace MazeEditor
 
             _polygonBuilder = new PolygonBuilder(Device, Shader, new BufferFactory(Device));
 
-            int _threadCount = 4;
-            int _threadCountPerThread = 4;
-            _renderedItems = new RenderedItems(_threadCount);
-            DepthBuffer depthBuffer = new DepthBuffer(Camera, _threadCount * _threadCountPerThread);
+            var threadCount = Renderer.RenderingThreadCount;
+            _renderedItems = new RenderedItems(threadCount);
+            DepthBuffer depthBuffer = new DepthBuffer(Camera, threadCount);
             DepthBufferRenderer.DepthBuffer = depthBuffer;
-            _quadTreeRenderer = new QuadTreeRenderer(_polygonRenderer, _boundingBoxRenderer, Camera, depthBuffer, _renderedItems);
-            _quadTreeDepthRenderer = new QuadTreeDepthRenderer(Camera, depthBuffer);
 
-            _quadTreeTraverser = new QuadTreeTraverser(QuadTreeNode);
-            _quadTreeCollisionDetector = new QuadTreeCollisionDetector();
-            Camera.CollisionDetector = _quadTreeCollisionDetector;
-            _quadTreeCollisionDetector.Camera = Camera;
+            _ocTreeRenderer = new OcTreeRenderer(_polygonRenderer, depthBuffer, _renderedItems, threadCount);
+            _ocTreeDepthRenderer = new OcTreeDepthRenderer(depthBuffer);
+            _ocTreeTraverser = new OcTreeTraverser(OcTreeNode);
+            _ocTreeCollisionDetector = new OcTreeCollisionDetector();
+            Camera.CollisionDetector = _ocTreeCollisionDetector;
+            _ocTreeCollisionDetector.Camera = Camera;
+            _ocTreeCollisionDetector.RootNode = OcTreeNode;
 
-            _projectileManager = new ProjectileManager(_quadTreeTraverser);
+
+            _projectileManager = new ProjectileManager(_ocTreeTraverser);
+            _areaEffectManager = new AreaEffectManager(_ocTreeTraverser);
 
             Shader.Initialize();
 
@@ -252,6 +235,7 @@ namespace MazeEditor
             ConfigManager.FogStart = 50;
             ConfigManager.FogEnd = 500;
             ConfigManager.UseNormalMap = 1;
+            ConfigManager.OcclussionCulling = false;
 
             _directionalLight = new DirectionalLight()
             {
@@ -262,68 +246,48 @@ namespace MazeEditor
             };
             LightEngine.AddDirectionalLight(_directionalLight);
 
-            //_pointLight = new PointLight(
-            //    new Color4(0.0f, 0.0f, 0.0f, 1.0f),
-            //    new Color4(0.2f, 0.2f, 0.2f, 1.0f),
-            //    new Color4(0.5f, 0.5f, 0.5f, 1.0f),
-            //    Camera.EyeAt,
-            //    100.0f,
-            //    new Vector3(0.0f, 1.0f, 0.0f)
-            //);
-
-           // LightEngine.AddPointLight(_pointLight);
-
             initialPos = Camera.EyeAt;
 
-            // _spotlight = new Spotlight(
-            //    new Color4(2.0f, 2.0f, 2.0f, 2.0f),
-            //    new Color4(2.0f, 2.0f, 2.0f, 2.0f),
-            //    new Color4(2.0f, 2.0f, 2.0f, 2.0f),only_quad_sphere.obj-model.txt
-            //    Camera.EyeAt,
-            //    1000.0f,
-            //    Vector3.Normalize(Camera.LookAt - Camera.EyeAt),
-            //    96.0f,
-            //    new Vector3(1.0f, 1.0f, 1.0f)
-            //);
-
-            //LightEngine.AddSpotLight(_spotlight);
-
-            var polygonBuilder = new PolygonBuilder(Device, Shader, new BufferFactory(Device));
-            var itemFactory = new ItemFactory(polygonBuilder, textureDictionary, materialDictionary);
-            _itemRegistry = new ItemRegistry();
-
-            _soundManager = new SoundManager();
-
-            var itemLocation = Dungeon.GetItemLocation();
-
-            //_catItem = itemFactory.CreateItem("cat.obj-model.txt", "cat_diff.png",
-            //    null,
-            //    new Vector3(itemLocation.Item1 * 64, 0, itemLocation.Item2 * 64));
-
-            //_itemRegistry.AddItem(_catItem);
-
-            //foreach (var item in _itemRegistry.GetItems())
-            //{
-            //    _quadTreeTraverser.PlaceItemInLeafNode(item);
-            //}
+            _haloOfLight = new HaloOfLight(Camera, 150.0f, Color.Yellow, Color.Yellow, Color.Yellow);
         }
 
-        public new void Dispose()
+        protected override void Dispose(bool disposing)
         {
-            foreach (var mesh in Meshes)
-                mesh.Dispose();
+            if (disposing)
+            {
+                if (Meshes != null)
+                {
+                    foreach (var mesh in Meshes)
+                    {
+                        mesh.Dispose();
+                    }
+                }
+            }
 
-            base.Shader.Dispose();
-
-            base.Dispose();
+            base.Dispose(disposing);
         }
 
         protected override void OnFirePrimary()
         {
             if (_projectileManager.CanAddMoreProjectiles())
             {
-                var ballOfLight = new BallOfLight(_polygonBuilder, _polygonRenderer, Camera.GetPosition(), Vector3.Normalize(Camera.LookAt - Camera.EyeAt), 10.0f, 5.0f, _console);
+                var ballOfLight = new BallOfLight(_polygonBuilder, _polygonRenderer, Camera.GetPosition(), 
+                    Vector3.Normalize(Camera.LookAt - Camera.EyeAt), 30.0f, 1.0f, _console);
                 _projectileManager.RegisterProjectile(ballOfLight);
+            }
+        }
+
+        protected override void OnFireSecondary()
+        {
+            _halofOfLightAddedState = !_halofOfLightAddedState;
+
+            if (_halofOfLightAddedState)
+            {
+                _areaEffectManager.RegisterAreaOfEffect(_haloOfLight);
+            }
+            else
+            {
+                _areaEffectManager.RemoveAreaOfEffect(_haloOfLight);
             }
         }
     }

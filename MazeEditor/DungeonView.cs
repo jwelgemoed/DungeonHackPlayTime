@@ -18,36 +18,58 @@ namespace MazeEditor
 
         public Brush ItemLocationBrush { get; set; }
 
+        public Brush LightBrush { get; set; }
+
         private int _gridSize = 8;
 
         public DungeonView(Dungeon dungeon, Canvas canvas)
         {
             _dungeon = dungeon;
             _canvas = canvas;
-            RoomBrush = new SolidColorBrush(Color.FromRgb(100, 0, 0));
-            CorridorBrush = new SolidColorBrush(Color.FromRgb(0, 0, 100));
-            PlayerStartBrush = new SolidColorBrush(Color.FromRgb(0, 100, 0));
-            ItemLocationBrush = new SolidColorBrush(Color.FromRgb(100, 100, 0));
+            RoomBrush = CreateFrozenBrush(100, 0, 0);
+            CorridorBrush = CreateFrozenBrush(0, 0, 100);
+            PlayerStartBrush = CreateFrozenBrush(0, 100, 0);
+            ItemLocationBrush = CreateFrozenBrush(100, 100, 0);
+            LightBrush = CreateFrozenBrush(190, 190, 60);
+        }
+
+        private static Brush CreateFrozenBrush(byte red, byte green, byte blue)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+            brush.Freeze();
+            return brush;
         }
 
         public void DrawCanvas()
         {
             _canvas.Children.Clear();
 
-            for (int i = 0; i < _dungeon.GridBoard.SizeX; i++)
+            for (int j = 0; j < _dungeon.GridBoard.SizeY; j++)
             {
-                for (int j = 0; j < _dungeon.GridBoard.SizeY; j++)
+                var i = 0;
+
+                while (i < _dungeon.GridBoard.SizeX)
                 {
-                    if (_dungeon.GridBoard.Grid[i, j] == NodeType.Empty)
+                    var nodeType = _dungeon.GridBoard.Grid[i, j];
+                    if (nodeType == NodeType.Empty)
+                    {
+                        i++;
                         continue;
+                    }
+
+                    var startX = i;
+                    while (i < _dungeon.GridBoard.SizeX && _dungeon.GridBoard.Grid[i, j] == nodeType)
+                    {
+                        i++;
+                    }
 
                     Rectangle _rectangle = new Rectangle()
                     {
-                        Width = _gridSize,
+                        Width = (i - startX) * _gridSize,
                         Height = _gridSize
                     };
                     
-                    switch (_dungeon.GridBoard.Grid[i,j])
+                    switch (nodeType)
                     {
                         case NodeType.Corridor:
                             _rectangle.Fill = CorridorBrush;
@@ -61,13 +83,16 @@ namespace MazeEditor
                         case NodeType.PlayerStart:
                             _rectangle.Fill = PlayerStartBrush;
                             break;
+                        case NodeType.Light:
+                            _rectangle.Fill = LightBrush;
+                            break;
                         default:
                             break;
                     }
 
                     _canvas.Children.Add(_rectangle);
 
-                    Canvas.SetLeft(_rectangle, (i * _gridSize) + 1);
+                    Canvas.SetLeft(_rectangle, (startX * _gridSize) + 1);
                     Canvas.SetTop(_rectangle, (j * _gridSize) + 1);
                 }
             }

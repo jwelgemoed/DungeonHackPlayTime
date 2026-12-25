@@ -2,15 +2,14 @@
 using DungeonHack.Entities;
 using FunAndGamesWithSharpDX.Engine;
 using System.Collections.Generic;
-using DungeonHack.Entities.Projectiles;
 using SharpDX;
 
 namespace DungeonHack.Quadtree
 {
     public class QuadTreeTraverser
     {
-        private QuadTreeNode _rootNode;
-        private Stack<QuadTreeNode> _nodeStack;
+        private readonly QuadTreeNode _rootNode;
+        private readonly Stack<QuadTreeNode> _nodeStack;
 
         public QuadTreeTraverser(QuadTreeNode rootNode)
         {
@@ -20,15 +19,12 @@ namespace DungeonHack.Quadtree
 
         public void PlaceItemInLeafNode(Item item)
         {
-            QuadTreeNode node;
             _nodeStack.Clear();
             _nodeStack.Push(_rootNode);
-            int depth = 1;
 
             while (_nodeStack.Count > 0)
             {
-                depth--;
-                node = _nodeStack.Pop();
+                var node = _nodeStack.Pop();
 
                 if (node.IsLeaf)
                 {
@@ -43,46 +39,34 @@ namespace DungeonHack.Quadtree
                 }
                 else
                 {
-                    if ((node.Octant1 != null) && (node.Octant1.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox)))
+                    if (node.Octant1 != null && node.Octant1.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox))
                     {
                         _nodeStack.Push(node.Octant1);
-                        depth++;
                     }
-                    if ((node.Octant2 != null) && (node.Octant2.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox)))
+                    if (node.Octant2 != null && node.Octant2.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox))
                     {
                         _nodeStack.Push(node.Octant2);
-                        depth++;
                     }
-                    if ((node.Octant3 != null) && (node.Octant3.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox)))
+                    if (node.Octant3 != null && node.Octant3.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox))
                     {
                         _nodeStack.Push(node.Octant3);
-                        depth++;
                     }
-                    if ((node.Octant4 != null) && (node.Octant4.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox)))
+                    if (node.Octant4 != null && node.Octant4.BoundingBox.ContainsOrIntersectsItem(item.Polygon.BoundingBox))
                     {
                         _nodeStack.Push(node.Octant4);
-                        depth++;
                     }
                 }
             }
         }
 
-        public void RemoveItemFromLeafNode(Item item)
-        {
-
-        }
-
         public QuadTreeNode FindCurrentLeafNodeForBoundingSphere(BoundingSphere boundingSphere)
         {
-            QuadTreeNode node;
             _nodeStack.Clear();
             _nodeStack.Push(_rootNode);
-            int depth = 1;
 
             while (_nodeStack.Count > 0)
             {
-                depth--;
-                node = _nodeStack.Pop();
+                var node = _nodeStack.Pop();
 
                 if (node.IsLeaf)
                 {
@@ -91,25 +75,21 @@ namespace DungeonHack.Quadtree
                 }
                 else
                 {
-                    if ((node.Octant1 != null) && (node.Octant1.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere)))
+                    if (node.Octant1 != null && node.Octant1.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere))
                     {
                         _nodeStack.Push(node.Octant1);
-                        depth++;
                     }
-                    if ((node.Octant2 != null) && (node.Octant2.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere)))
+                    if (node.Octant2 != null && node.Octant2.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere))
                     {
                         _nodeStack.Push(node.Octant2);
-                        depth++;
                     }
-                    if ((node.Octant3 != null) && (node.Octant3.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere)))
+                    if (node.Octant3 != null && node.Octant3.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere))
                     {
                         _nodeStack.Push(node.Octant3);
-                        depth++;
                     }
-                    if ((node.Octant4 != null) && (node.Octant4.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere)))
+                    if (node.Octant4 != null && node.Octant4.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere))
                     {
                         _nodeStack.Push(node.Octant4);
-                        depth++;
                     }
                 }
             }
@@ -117,17 +97,14 @@ namespace DungeonHack.Quadtree
             return null;
         }
 
-        public QuadTreeNode FindCurrentCameraLeafNode(Camera camera)
+        public QuadTreeNode FindCurrentCameraLeafNode(ICamera camera)
         {
-            QuadTreeNode node;
             _nodeStack.Clear();
             _nodeStack.Push(_rootNode);
-            int depth = 1;
 
             while (_nodeStack.Count > 0)
             {
-                depth--;
-                node = _nodeStack.Pop();
+                var node = _nodeStack.Pop();
 
                 if (node.IsLeaf)
                 {
@@ -136,25 +113,21 @@ namespace DungeonHack.Quadtree
                 }
                 else
                 {
-                    if ((node.Octant1 != null) && (node.Octant1.BoundingBox.ContainsOrIntersectsCamera(camera)))
+                    if (node.Octant1 != null && node.Octant1.BoundingBox.ContainsOrIntersectsCamera(camera))
                     {
                         _nodeStack.Push(node.Octant1);
-                        depth++;
                     }
-                    if ((node.Octant2 != null) && (node.Octant2.BoundingBox.ContainsOrIntersectsCamera(camera)))
+                    if (node.Octant2 != null && node.Octant2.BoundingBox.ContainsOrIntersectsCamera(camera))
                     {
                         _nodeStack.Push(node.Octant2);
-                        depth++;
                     }
-                    if ((node.Octant3 != null) && (node.Octant3.BoundingBox.ContainsOrIntersectsCamera(camera)))
+                    if (node.Octant3 != null && node.Octant3.BoundingBox.ContainsOrIntersectsCamera(camera))
                     {
                         _nodeStack.Push(node.Octant3);
-                        depth++;
                     }
-                    if ((node.Octant4 != null) && (node.Octant4.BoundingBox.ContainsOrIntersectsCamera(camera)))
+                    if (node.Octant4 != null && node.Octant4.BoundingBox.ContainsOrIntersectsCamera(camera))
                     {
                         _nodeStack.Push(node.Octant4);
-                        depth++;
                     }
                 }
             }

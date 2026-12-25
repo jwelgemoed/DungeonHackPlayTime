@@ -1,4 +1,6 @@
-﻿using FunAndGamesWithSharpDX.Entities;
+﻿using System.Threading;
+using DungeonHack.Engine;
+using FunAndGamesWithSharpDX.Entities;
 using SharpDX;
 using SharpDX.Direct3D11;
 
@@ -15,23 +17,32 @@ namespace DungeonHack.DirectX
 
         public Buffer GetVertexBuffer(Vertex[] vertexData)
         {
-            var vertices = new DataStream(Vertex.SizeOf * vertexData.Length, true, true);
-            vertices.WriteRange(vertexData);
-            vertices.Position = 0;
+            Interlocked.Increment(ref GlobalItemCount.VertexBufferCount);
 
-            return new Buffer(_device, vertices, Vertex.SizeOf * vertexData.Length
-                    , ResourceUsage.Default, BindFlags.VertexBuffer, CpuAccessFlags.None, ResourceOptionFlags.None, Vertex.SizeOf);
+            using (var vertices = new DataStream(Vertex.SizeOf * vertexData.Length, true, true))
+            {
+                vertices.WriteRange(vertexData);
+                vertices.Position = 0;
+
+                return new Buffer(_device, vertices, Vertex.SizeOf * vertexData.Length
+                        , ResourceUsage.Default, BindFlags.VertexBuffer, CpuAccessFlags.None, ResourceOptionFlags.None, Vertex.SizeOf);
+            }
         }
 
         public Buffer GetIndexBuffer(short[] indexData)
         {
-            var indexStream = new DataStream(sizeof(uint) * indexData.Length, true, true);
-            indexStream.WriteRange(indexData);
-            indexStream.Position = 0;
+            Interlocked.Increment(ref GlobalItemCount.IndexBufferCount);
 
-            return new SharpDX.Direct3D11.Buffer(_device, indexStream, sizeof(uint) * indexData.Length,
-                                                           ResourceUsage.Default, BindFlags.IndexBuffer,
-                                                           CpuAccessFlags.None, ResourceOptionFlags.None, 0);
+            var bufferSize = sizeof(short) * indexData.Length;
+            using (var indexStream = new DataStream(bufferSize, true, true))
+            {
+                indexStream.WriteRange(indexData);
+                indexStream.Position = 0;
+
+                return new Buffer(_device, indexStream, bufferSize,
+                                                               ResourceUsage.Default, BindFlags.IndexBuffer,
+                                                               CpuAccessFlags.None, ResourceOptionFlags.None, 0);
+            }
         }
     }
 }

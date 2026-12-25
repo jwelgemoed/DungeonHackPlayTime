@@ -62,8 +62,8 @@ namespace FunAndGamesWithSharpDX.Entities
             int endLine = _currentLine + _windowSize;
             int counter = 0;
             Vector2 position = _bottomLeft;
-            position.X = position.X + 5;
-            position.Y = position.Y + 5;
+            position.X += 5;
+            position.Y += 5;
 
             if (endLine >= _buffer.Count)
                 endLine = _buffer.Count;

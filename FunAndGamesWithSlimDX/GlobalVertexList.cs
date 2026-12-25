@@ -6,6 +6,8 @@ namespace DungeonHack
     public class GlobalVertexList
     {
         private readonly List<Vector3> _vectorList;
+        private readonly object _lock = new object();
+        private readonly object _lock2 = new object();
 
         public GlobalVertexList()
         {
@@ -14,14 +16,25 @@ namespace DungeonHack
 
         public int AddVectorToList(Vector3 vector)
         {
-            if (_vectorList.Contains(vector))
+            lock (_lock)
             {
-                return _vectorList.IndexOf(vector);
+                if (_vectorList.Contains(vector))
+                {
+                    return _vectorList.IndexOf(vector);
+                }
+
+                _vectorList.Add(vector);
             }
 
-            _vectorList.Add(vector);
-
             return _vectorList.IndexOf(vector);
+        }
+
+        public void ReplaceVectorAtIndex(int index, Vector3 newVector)
+        {
+            lock (_lock2)
+            {
+                _vectorList[index] = newVector;
+            }
         }
 
         public int GetIndexOfVector(Vector3 vector)

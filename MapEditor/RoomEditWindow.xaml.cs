@@ -15,6 +15,7 @@ using GameData;
 using Geometry;
 using Poly2Tri;
 using Polygon = DungeonHack.Entities.Polygon;
+using FunAndGamesWithSharpDX.Engine;
 
 namespace MapEditor
 {
@@ -66,7 +67,7 @@ namespace MapEditor
                 SavePath = ConfigurationManager.AppSettings["BaseSavePath"];
                 ResourcePath = ConfigurationManager.AppSettings["ResourcePath"];
 
-                demo = new MapDemoRunner();
+                demo = new MapDemoRunner(new FunAndGamesWithSharpDX.Engine.Camera() { Height = 8.0f, RestrictMovementPlaneXZ = true });
                 demo.Initialize();
 
                 _gridBrush = new SolidColorBrush(Color.FromArgb(50, 128, 128, 0));

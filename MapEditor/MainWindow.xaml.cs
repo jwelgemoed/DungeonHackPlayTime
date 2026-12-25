@@ -1,5 +1,7 @@
-﻿using DungeonHack.Builders;
+﻿using Assimp;
+using DungeonHack.Builders;
 using DungeonHack.DirectX;
+using FunAndGamesWithSharpDX.Engine;
 using FunAndGamesWithSharpDX.Entities;
 using GameData;
 using log4net;
@@ -69,7 +71,7 @@ namespace MapEditor
                 InitializeComponent();
                 LoadRoomList();
 
-                demo = new MapDemoRunner();
+                demo = new MapDemoRunner(new FunAndGamesWithSharpDX.Engine.Camera() { Height = 8.0f, RestrictMovementPlaneXZ = true });
                 demo.Initialize();
 
                 _gridBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(50, 128, 128, 0));

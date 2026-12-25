@@ -1,6 +1,8 @@
-﻿using System;
+﻿using CommonDX;
 using SharpDX.Direct3D11;
-using CommonDX;
+using SharpDX.WIC;
+using System;
+using System.Reflection;
 
 namespace FunAndGamesWithSharpDX.DirectX
 {
@@ -10,6 +12,7 @@ namespace FunAndGamesWithSharpDX.DirectX
         public ShaderResourceView NormalMapData { get; private set; }
         public ShaderResourceView DisplacementMapData { get; private set; }
         public ShaderResourceView SpecularMapData { get; private set; }
+        public BitmapSource BitmapSource { get; private set; }
 
         private readonly Device _device;
 
@@ -17,37 +20,49 @@ namespace FunAndGamesWithSharpDX.DirectX
         {
             _device = device;
         }
-        
-        public void LoadTexture(string fileName)
+
+        public void LoadTexture(string fileName, Assembly resourceAssembly = null)
         {
-            TextureData = LoadShaderResourceView(fileName);
+            TextureData = LoadShaderResourceView(fileName, resourceAssembly);        
         }
 
-        public void LoadNormalMap(string fileName)
+        public void LoadNormalMap(string fileName, Assembly resourceAssembly = null)
         {
-            NormalMapData = LoadShaderResourceView(fileName);
+            NormalMapData = LoadShaderResourceView(fileName, resourceAssembly);
         }
 
-        public void LoadDisplacementMap(string fileName)
+        public void LoadDisplacementMap(string fileName, Assembly resourceAssembly = null)
         {
-            DisplacementMapData = LoadShaderResourceView(fileName);
+            DisplacementMapData = LoadShaderResourceView(fileName, resourceAssembly);
         }
 
-        public void LoadSpecularMap(string fileName)
+        public void LoadSpecularMap(string fileName, Assembly resourceAssembly = null)
         {
-            SpecularMapData = LoadShaderResourceView(fileName);
+            SpecularMapData = LoadShaderResourceView(fileName, resourceAssembly);
         }
 
-        private ShaderResourceView LoadShaderResourceView(string fileName)
+        private ShaderResourceView LoadShaderResourceView(string fileName, Assembly resourceAssembly = null)
         {
-            using (var factory = new SharpDX.WIC.ImagingFactory2())
+            BitmapSource bitmapResource;
+
+            if (resourceAssembly == null)
             {
-                var bitmapResource = TextureLoader.LoadBitmap(new SharpDX.WIC.ImagingFactory2(), fileName);
+                bitmapResource = TextureLoader.LoadBitmap(new SharpDX.WIC.ImagingFactory2(), fileName);
+                BitmapSource = bitmapResource;
                 var texture = TextureLoader.CreateTexture2DFromBitmap(_device, bitmapResource);
                 return new ShaderResourceView(_device, texture);
             }
+            else
+            {
+                using (var resourceStream = resourceAssembly.GetManifestResourceStream(fileName))
+                {
+                    bitmapResource = TextureLoader.LoadBitmap(new SharpDX.WIC.ImagingFactory2(), resourceStream);
+                    BitmapSource = bitmapResource;
+                    var texture = TextureLoader.CreateTexture2DFromBitmap(_device, bitmapResource);
+                    return new ShaderResourceView(_device, texture);
+                }
+            }
         }
-
         public void Dispose()
         {
             if (TextureData != null)

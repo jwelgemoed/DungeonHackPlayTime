@@ -12,6 +12,7 @@ namespace MazeEditor
         Corridor = 1,
         Room = 2,
         Item = 3,
-        PlayerStart = 4
+        PlayerStart = 4,
+        Light = 5
     }
 }

@@ -1,19 +1,19 @@
 ﻿using DungeonHack.Entities.Projectiles;
-using DungeonHack.Quadtree;
+using DungeonHack.Octree;
 using System.Collections.Generic;
 
 namespace DungeonHack.CollisionDetection
 {
     public class ProjectileManager
     {
-        private QuadTreeTraverser _quadTreeTraverser;
+        private readonly OcTreeTraverser _ocTreeTraverser;
 
-        private IList<Projectile> _activeProjectileList;
-        private IList<Projectile> _renderList;
+        private readonly IList<Projectile> _activeProjectileList;
+        private readonly IList<Projectile> _renderList;
 
-        public ProjectileManager(QuadTreeTraverser quadTreeTraverser)
+        public ProjectileManager(OcTreeTraverser ocTreeTraverser)
         {
-            _quadTreeTraverser = quadTreeTraverser;
+            _ocTreeTraverser = ocTreeTraverser;
             _activeProjectileList = new List<Projectile>();
             _renderList = new List<Projectile>();
         }
@@ -26,7 +26,7 @@ namespace DungeonHack.CollisionDetection
 
         public bool CanAddMoreProjectiles()
         {
-            return _activeProjectileList.Count == 0;
+            return _activeProjectileList.Count < 10;
         }
 
         public void UpdateProjectiles()
@@ -38,7 +38,7 @@ namespace DungeonHack.CollisionDetection
                 projectile.UpdatePosition();
 
                 var boundingSphere = projectile.GetBoundingSphere();
-                var node = _quadTreeTraverser.FindCurrentLeafNodeForBoundingSphere(boundingSphere);
+                var node = _ocTreeTraverser.FindCurrentLeafNodeForBoundingSphere(boundingSphere);
 
                 if (node == null)
                 {
@@ -47,12 +47,15 @@ namespace DungeonHack.CollisionDetection
 
                 foreach (var polygon in node.Polygons)
                 {
-                    if (polygon.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere))
-                    {
-                        projectile.OnCollision(polygon);
-                        _activeProjectileList.RemoveAt(i);
-                        break;
-                    }
+                    if (!polygon.BoundingBox.ContainsOrIntersectsBoundingSphere(boundingSphere)) 
+                        continue;
+                    
+                    projectile.OnCollision(polygon);
+                    _activeProjectileList.RemoveAt(i);
+                    //_renderList.Remove(projectile);
+                    //projectile.Dispose();
+                    
+                    break;
                 }
             }
         }

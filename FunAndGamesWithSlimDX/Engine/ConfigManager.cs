@@ -1,9 +1,13 @@
 ﻿using DungeonHack.Properties;
+using System;
+using System.IO;
 
 namespace DungeonHack.Engine
 {
     public static class ConfigManager
     {
+
+
         public static bool FullScreen => Settings.Default.FullScreen;
 
         public static int ScreenWidth => Settings.Default.ScreenWidth;
@@ -12,7 +16,7 @@ namespace DungeonHack.Engine
 
         public static float ScreenNear => Settings.Default.ScreenNear;
 
-        public static float ScreenFar => Settings.Default.ScreenFar;
+        public static float ScreenFar { get; set; } = Settings.Default.ScreenFar;
 
         public static bool Use4XMSAA => Settings.Default.User4XMSAA;
 
@@ -20,11 +24,51 @@ namespace DungeonHack.Engine
 
         public static bool AntiAliasedEnabled => Settings.Default.AntiAliasedEnabled;
 
+        public static int RenderingThreadCount => Math.Min(Environment.ProcessorCount, 8);
+
         public static int MouseSensitivity => Settings.Default.MouseSensitivity;
 
         public static bool FrustrumCullingEnabled => Settings.Default.FrustrumCullingEnabled;
 
-        public static string ResourcePath => Settings.Default.ResourcePath;
+        public static string ResourcePath
+        {
+            get
+            {
+                return ResolveResourcePath();
+            }
+        }
+
+        public static string ResolveResourcePath()
+        {
+            var baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            var outputResourcePath = Path.Combine(baseDirectory, "Resources");
+
+            if (Directory.Exists(outputResourcePath))
+            {
+                return outputResourcePath;
+            }
+
+            if (!string.IsNullOrWhiteSpace(Settings.Default.ResourcePath) && Directory.Exists(Settings.Default.ResourcePath))
+            {
+                return Settings.Default.ResourcePath;
+            }
+
+            var directory = new DirectoryInfo(baseDirectory);
+
+            while (directory != null)
+            {
+                var repoResourcePath = Path.Combine(directory.FullName, "FunAndGamesWithSlimDX", "Resources");
+
+                if (Directory.Exists(repoResourcePath))
+                {
+                    return repoResourcePath;
+                }
+
+                directory = directory.Parent;
+            }
+
+            throw new DirectoryNotFoundException("Unable to locate FunAndGamesWithSlimDX resource directory.");
+        }
 
         public static bool WallClipEnabled => Settings.Default.WallClip;
 
@@ -56,6 +100,8 @@ namespace DungeonHack.Engine
 
         public static int VSync => Settings.Default.VSync;
 
+        public static bool OcclussionCulling { get; set; } 
+
         public static float SpotLightRange { get; set; }
 
         public static float SpotLightFactor { get; set; }
@@ -70,6 +116,14 @@ namespace DungeonHack.Engine
         public static float FogStart { get; set; }
         public static float FogEnd { get; set; }
 
+        public static int FogEnabled { get; set; }
+
+        public static float AutomapZoomFactor { get; set; }
+
         public static int UseNormalMap { get; set; }
+
+        public static float FieldOfView { get; set; }
+
+        public static bool DrawDepthBuffer { get; set; }
     }
 }

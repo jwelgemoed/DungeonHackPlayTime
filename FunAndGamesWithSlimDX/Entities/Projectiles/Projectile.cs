@@ -1,23 +1,19 @@
-﻿using SharpDX;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System;
+using SharpDX;
 
 namespace DungeonHack.Entities.Projectiles
 {
-    public abstract class Projectile
+    public abstract class Projectile : IDisposable
     {
-        protected Vector3 _position;
-        protected BoundingSphere _boundingSphere;
-        private Vector3 _direction;
-        private float _speed;
+        protected Vector3 Position;
+        protected BoundingSphere BoundingSphere;
+        private readonly Vector3 _direction;
+        private readonly float _speed;
 
-        public Projectile(Vector3 initialPosition, Vector3 direction, float speed, float radius)
+        protected Projectile(Vector3 initialPosition, Vector3 direction, float speed, float radius)
         {
-            _position = initialPosition;
-            _boundingSphere = new BoundingSphere(_position, radius);
+            Position = initialPosition;
+            BoundingSphere = new BoundingSphere(Position, radius);
             _speed = speed;
             _direction = direction;
 
@@ -33,19 +29,20 @@ namespace DungeonHack.Entities.Projectiles
 
         public BoundingSphere GetBoundingSphere()
         {
-            return _boundingSphere;
+            return BoundingSphere;
         }
 
         public Vector3 GetPosition()
         {
-            return _position;
+            return Position;
         }
 
         public void UpdatePosition()
         {
-            _position += _direction * _speed;
-            _boundingSphere.Center = _position;
+            Position += _direction * _speed;
+            BoundingSphere.Center = Position;
         }
 
+        public abstract void Dispose();
     }
 }

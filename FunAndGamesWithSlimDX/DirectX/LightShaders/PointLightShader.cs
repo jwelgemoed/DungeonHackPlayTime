@@ -66,7 +66,7 @@ namespace DungeonHack.DirectX.LightShaders
             var hsShaderName = basePath + @"\Shaders\PointLightHS.hlsl";
             var dsShaderName = basePath + @"\Shaders\PointLightDS.hlsl";
             
-            var bytecode = ShaderBytecode.CompileFromFile(vsShaderName, "PointLightVS", "vs_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization,
+            var bytecode = ShaderBytecode.CompileFromFile(vsShaderName, "PointLightVS", "vs_5_0", GetShaderFlags(),
                 include: FileIncludeHandler.Default);
 
             _vertexShader = new VertexShader(_device, bytecode);
@@ -74,17 +74,19 @@ namespace DungeonHack.DirectX.LightShaders
             _layout = new InputLayout(_device, bytecode, _elements);
             bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(psShaderName, "PointLightPS", "ps_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization,
+            bytecode = ShaderBytecode.CompileFromFile(psShaderName, "PointLightPS", "ps_5_0", GetShaderFlags(),
                 include: FileIncludeHandler.Default);
 
             _pixelShader = new PixelShader(_device, bytecode);
+            bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(hsShaderName, "PointLightHS", "hs_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization,
+            bytecode = ShaderBytecode.CompileFromFile(hsShaderName, "PointLightHS", "hs_5_0", GetShaderFlags(),
                include: FileIncludeHandler.Default);
 
             _hullShader = new HullShader(_device, bytecode);
+            bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(dsShaderName, "PointLightDS", "ds_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization,
+            bytecode = ShaderBytecode.CompileFromFile(dsShaderName, "PointLightDS", "ds_5_0", GetShaderFlags(),
                include: FileIncludeHandler.Default);
 
             _domainShader = new DomainShader(_device, bytecode);
@@ -103,6 +105,15 @@ namespace DungeonHack.DirectX.LightShaders
 
             BindImmediateContext(_vertexShader, _pixelShader);
         }
+
+            private static ShaderFlags GetShaderFlags()
+            {
+        #if DEBUG
+                return ShaderFlags.Debug | ShaderFlags.SkipOptimization;
+        #else
+                return ShaderFlags.OptimizationLevel3;
+        #endif
+            }
 
         public void SwitchShader()
         {
@@ -213,8 +224,6 @@ namespace DungeonHack.DirectX.LightShaders
 
             DepthStencilState = new DepthStencilState(_device, dsStateDesc);
 
-            _depthStencilBuffer = new Texture2D(_device, depthStencilDesc);
-
             _depthStencilViewDesc = new DepthStencilViewDescription()
             {
                 Dimension = DepthStencilViewDimension.Texture2D
@@ -227,10 +236,12 @@ namespace DungeonHack.DirectX.LightShaders
         {
             _layout?.Dispose();
             _samplerState?.Dispose();
-            _samplerState?.Dispose();
             _pointLightConstantBuffer?.Dispose();
             _vertexShader?.Dispose();
             _pixelShader?.Dispose();
+            _hullShader?.Dispose();
+            _domainShader?.Dispose();
+            DepthStencilState?.Dispose();
             _depthStencilBuffer?.Dispose();
             DepthStencilLightShader?.Dispose();
         }

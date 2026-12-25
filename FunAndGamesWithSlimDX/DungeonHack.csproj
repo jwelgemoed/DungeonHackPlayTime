@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="..\..\nugetrepositories\NUnit.3.10.1\build\NUnit.props" Condition="Exists('..\..\nugetrepositories\NUnit.3.10.1\build\NUnit.props')" />
+  <Import Project="..\packages\NUnit.3.10.1\build\NUnit.props" Condition="Exists('..\packages\NUnit.3.10.1\build\NUnit.props')" />
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -77,51 +77,36 @@
     <StartupObject />
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="AssimpNet, Version=3.3.2.0, Culture=neutral, PublicKeyToken=3edc10cb77b1bca2, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\AssimpNet.3.3.2\lib\net45\AssimpNet.dll</HintPath>
-    </Reference>
-    <Reference Include="AutoMapper, Version=7.0.1.0, Culture=neutral, PublicKeyToken=be96cd2c38ef1005, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\AutoMapper.7.0.1\lib\net45\AutoMapper.dll</HintPath>
+    <Reference Include="AssimpNet">
+      <HintPath>..\packages\AssimpNet.4.1.0\lib\net40\AssimpNet.dll</HintPath>
     </Reference>
     <Reference Include="CustomMarshalers" />
-    <Reference Include="NAudio, Version=1.9.0.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>..\packages\NAudio.1.9.0\lib\net35\NAudio.dll</HintPath>
-    </Reference>
-    <Reference Include="nunit.framework, Version=3.10.1.0, Culture=neutral, PublicKeyToken=2638cd05610744eb, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\NUnit.3.10.1\lib\net45\nunit.framework.dll</HintPath>
-    </Reference>
     <Reference Include="SharpDX, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.4.2.0\lib\net45\SharpDX.dll</HintPath>
+      <HintPath>..\packages\SharpDX.4.2.0\lib\net45\SharpDX.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.D3DCompiler, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.D3DCompiler.4.2.0\lib\net45\SharpDX.D3DCompiler.dll</HintPath>
+      <HintPath>..\packages\SharpDX.D3DCompiler.4.2.0\lib\net45\SharpDX.D3DCompiler.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.Desktop, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.Desktop.4.2.0\lib\net45\SharpDX.Desktop.dll</HintPath>
+      <HintPath>..\packages\SharpDX.Desktop.4.2.0\lib\net45\SharpDX.Desktop.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.Direct2D1, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.Direct2D1.4.2.0\lib\net45\SharpDX.Direct2D1.dll</HintPath>
+      <HintPath>..\packages\SharpDX.Direct2D1.4.2.0\lib\net45\SharpDX.Direct2D1.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.Direct3D11, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.Direct3D11.4.2.0\lib\net45\SharpDX.Direct3D11.dll</HintPath>
+      <HintPath>..\packages\SharpDX.Direct3D11.4.2.0\lib\net45\SharpDX.Direct3D11.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.Direct3D11.Effects, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.Direct3D11.Effects.4.2.0\lib\net45\SharpDX.Direct3D11.Effects.dll</HintPath>
+      <HintPath>..\packages\SharpDX.Direct3D11.Effects.4.2.0\lib\net45\SharpDX.Direct3D11.Effects.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.DirectSound, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.DirectSound.4.2.0\lib\net45\SharpDX.DirectSound.dll</HintPath>
+      <HintPath>..\packages\sharpdx.directsound\4.2.0\lib\net45\SharpDX.DirectSound.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.DXGI, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.DXGI.4.2.0\lib\net45\SharpDX.DXGI.dll</HintPath>
+      <HintPath>..\packages\SharpDX.DXGI.4.2.0\lib\net45\SharpDX.DXGI.dll</HintPath>
     </Reference>
     <Reference Include="SharpDX.Mathematics, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.Mathematics.4.2.0\lib\net45\SharpDX.Mathematics.dll</HintPath>
-    </Reference>
-    <Reference Include="SharpDX.RawInput, Version=4.2.0.0, Culture=neutral, PublicKeyToken=b4dcf0f35e5521f1, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SharpDX.RawInput.4.2.0\lib\net45\SharpDX.RawInput.dll</HintPath>
-    </Reference>
-    <Reference Include="SimpleInjector, Version=4.3.0.0, Culture=neutral, PublicKeyToken=984cb50dea722e99, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\SimpleInjector.4.3.0\lib\net45\SimpleInjector.dll</HintPath>
+      <HintPath>..\packages\SharpDX.Mathematics.4.2.0\lib\net45\SharpDX.Mathematics.dll</HintPath>
     </Reference>
     <Reference Include="SpriteTextRenderer">
       <HintPath>..\Refs\SpriteRenderer\SpriteTextRenderer.dll</HintPath>
@@ -136,9 +121,7 @@
     <Reference Include="System.ComponentModel.Composition" />
     <Reference Include="System.Core" />
     <Reference Include="System.Runtime.Serialization" />
-    <Reference Include="System.ValueTuple, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
-      <HintPath>..\..\nugetrepositories\System.ValueTuple.4.5.0\lib\netstandard1.0\System.ValueTuple.dll</HintPath>
-    </Reference>
+    <Reference Include="System.ServiceModel" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
@@ -149,9 +132,27 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Automap\AutomapRenderer.cs" />
     <Compile Include="Builders\MeshBuilder.cs" />
     <Compile Include="CollisionDetection\ICollisionDetector.cs" />
+    <Compile Include="CollisionDetection\OcTreeCollisionDetector.cs" />
+    <Compile Include="DirectX\ConstantBuffer\BufferUnpackConstantBuffer.cs" />
+    <Compile Include="DirectX\ConstantBuffer\LightBufferType.cs" />
+    <Compile Include="DirectX\ConstantBuffer\LightBufferType2.cs" />
+    <Compile Include="DirectX\ConstantBuffer\MatrixBufferType.cs" />
+    <Compile Include="DirectX\GBuffer.cs" />
+    <Compile Include="DirectX\PointLight.cs" />
+    <Compile Include="DirectX\ShadowMap.cs" />
+    <Compile Include="DirectX\ShadowShader.cs" />
+    <Compile Include="Engine\FlyCamera.cs" />
+    <Compile Include="Engine\Engine2D.cs" />
+    <Compile Include="Engine\GlobalItemCount.cs" />
+    <Compile Include="Engine\ICamera.cs" />
+    <Compile Include="Engine\MoveState.cs" />
+    <Compile Include="Entities\AreaEffect\AreaOfEffect.cs" />
+    <Compile Include="Entities\AreaEffect\HaloOfLight.cs" />
     <Compile Include="GlobalVertexList.cs" />
+    <Compile Include="Managers\AreaEffectManager.cs" />
     <Compile Include="Managers\ProjectileManager.cs" />
     <Compile Include="DirectX\BufferFactory.cs" />
     <Compile Include="DirectX\ConstantBuffer\ConstantBuffer.cs" />
@@ -195,6 +196,24 @@
     <Compile Include="Entities\Model.cs" />
     <Compile Include="Entities\Vertex.cs" />
     <Compile Include="Engine\GameTimer.cs" />
+    <Content Include="Shaders\common.hlsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Shaders\DeferredShading.hlsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Shaders\DirLight.hlsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Shaders\GBufferVis.hlsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Shaders\Shadow.hlsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Shaders\PointLight.hlsl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
     <Content Include="Shaders\Sprite.fx" />
     <Compile Include="Lights\DirectionalLight.cs" />
     <Compile Include="Lights\LightEngine.cs" />
@@ -216,6 +235,11 @@
     </Compile>
     <Compile Include="OcclusionCulling\DepthBuffer.cs" />
     <Compile Include="OcclusionCulling\DepthBufferRenderer.cs" />
+    <Compile Include="Octree\OcTreeBuilder.cs" />
+    <Compile Include="Octree\OcTreeDepthRenderer.cs" />
+    <Compile Include="Octree\OcTreeNode.cs" />
+    <Compile Include="Octree\OcTreeRenderer.cs" />
+    <Compile Include="Octree\OcTreeTraverser.cs" />
     <Compile Include="Quadtree\QuadTreeDepthRenderer.cs" />
     <Compile Include="Renderers\BoundingBoxRenderer.cs" />
     <Compile Include="Renderers\PolygonRenderer.cs" />
@@ -229,6 +253,11 @@
     <Compile Include="Settings.cs" />
     <Compile Include="DirectX\Texture.cs" />
     <Compile Include="Sound\SoundManager.cs" />
+    <Compile Include="SpriteDictionary.cs" />
+    <Compile Include="Sprites\DynamicEntity.cs" />
+    <Compile Include="Sprites\Item.cs" />
+    <Compile Include="Sprites\ItemSpriteRenderer.cs" />
+    <Compile Include="Sprites\StaticEntity.cs" />
     <Compile Include="TextureDictionary.cs" />
     <Content Include="Resources\MWALL4_2.PNG">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
@@ -239,6 +268,91 @@
     <Content Include="Shaders\Texture.hlsl">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
+    <EmbeddedResource Include="Textures\1FLRCT1.png" />
+    <EmbeddedResource Include="Textures\1FLRCT1_COLOR.png" />
+    <EmbeddedResource Include="Textures\1FLRCT1_DISP.png" />
+    <EmbeddedResource Include="Textures\1FLRCT1_NRM.png" />
+    <EmbeddedResource Include="Textures\1FLRCT1_OCC.png" />
+    <EmbeddedResource Include="Textures\1FLRCT1_SPEC.png" />
+    <EmbeddedResource Include="Textures\1HCBRK2.png" />
+    <EmbeddedResource Include="Textures\1HCBRK2_COLOR.png" />
+    <EmbeddedResource Include="Textures\1HCBRK2_DISP.png" />
+    <EmbeddedResource Include="Textures\1HCBRK2_NRM.png" />
+    <EmbeddedResource Include="Textures\1HCBRK2_OCC.png" />
+    <EmbeddedResource Include="Textures\1HCBRK2_SPEC.png" />
+    <EmbeddedResource Include="Textures\1SAND2.png" />
+    <EmbeddedResource Include="Textures\1SAND2_COLOR.png" />
+    <EmbeddedResource Include="Textures\1SAND2_DISP.png" />
+    <EmbeddedResource Include="Textures\1SAND2_NRM.png" />
+    <EmbeddedResource Include="Textures\1SAND2_OCC.png" />
+    <EmbeddedResource Include="Textures\1SAND2_SPEC.png" />
+    <EmbeddedResource Include="Textures\Brick-0191.png" />
+    <EmbeddedResource Include="Textures\Brick-0191_COLOR.png" />
+    <EmbeddedResource Include="Textures\Brick-0191_DISP.png" />
+    <EmbeddedResource Include="Textures\Brick-0191_NRM.png" />
+    <EmbeddedResource Include="Textures\Brick-0191_OCC.png" />
+    <EmbeddedResource Include="Textures\Brick-0191_SPEC.png" />
+    <EmbeddedResource Include="Textures\BrickRound0109_5_S.jpg" />
+    <EmbeddedResource Include="Textures\cat_diff.dds" />
+    <EmbeddedResource Include="Textures\crate2_diffuse.png" />
+    <EmbeddedResource Include="Textures\F-35_Lightning_II_P01.dds" />
+    <EmbeddedResource Include="Textures\FLOOR03.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR03_COLOR.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR03_DISP.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR03_NRM.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR03_OCC.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR03_SPEC.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR04.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR04_COLOR.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR04_DISP.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR04_NRM.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR04_OCC.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR04_SPEC.PNG" />
+    <EmbeddedResource Include="Textures\FLOOR10.PNG" />
+    <EmbeddedResource Include="Textures\GridColour.bmp" />
+    <EmbeddedResource Include="Textures\HELL5_1.PNG" />
+    <EmbeddedResource Include="Textures\HELL5_1_COLOR.PNG" />
+    <EmbeddedResource Include="Textures\HELL5_1_DISP.PNG" />
+    <EmbeddedResource Include="Textures\HELL5_1_NRM.PNG" />
+    <EmbeddedResource Include="Textures\HELL5_1_OCC.PNG" />
+    <EmbeddedResource Include="Textures\HELL5_1_SPEC.PNG" />
+    <EmbeddedResource Include="Textures\HELL5_2.PNG" />
+    <EmbeddedResource Include="Textures\MWALL1_1.PNG" />
+    <EmbeddedResource Include="Textures\MWALL1_2.PNG" />
+    <EmbeddedResource Include="Textures\MWALL2_1.PNG" />
+    <EmbeddedResource Include="Textures\MWALL3_1.PNG" />
+    <EmbeddedResource Include="Textures\MWALL3_1_COLOR.PNG" />
+    <EmbeddedResource Include="Textures\MWALL3_1_DISP.PNG" />
+    <EmbeddedResource Include="Textures\MWALL3_1_NRM.PNG" />
+    <EmbeddedResource Include="Textures\MWALL3_1_OCC.PNG" />
+    <EmbeddedResource Include="Textures\MWALL3_1_SPEC.PNG" />
+    <EmbeddedResource Include="Textures\MWALL4_1.PNG" />
+    <EmbeddedResource Include="Textures\MWALL4_1_COLOR.PNG" />
+    <EmbeddedResource Include="Textures\MWALL4_1_DISP.PNG" />
+    <EmbeddedResource Include="Textures\MWALL4_1_NRM.PNG" />
+    <EmbeddedResource Include="Textures\MWALL4_1_OCC.PNG" />
+    <EmbeddedResource Include="Textures\MWALL4_1_SPEC.PNG" />
+    <EmbeddedResource Include="Textures\MWALL4_2.PNG" />
+    <EmbeddedResource Include="Textures\MWALL5_1.PNG" />
+    <EmbeddedResource Include="Textures\PLAT2_1.PNG" />
+    <EmbeddedResource Include="Textures\terrain.dds" />
+    <EmbeddedResource Include="Textures\terrain2.dds" />
+    <EmbeddedResource Include="Textures\TOMW2_1.PNG" />
+    <EmbeddedResource Include="Textures\TOMW2_2.PNG" />
+    <EmbeddedResource Include="Textures\TP2_1.PNG" />
+    <EmbeddedResource Include="Textures\TP2_2.PNG" />
+    <EmbeddedResource Include="Textures\TP7_1.PNG" />
+    <EmbeddedResource Include="Textures\treasure_chest.JPG" />
+    <EmbeddedResource Include="Textures\VMaskCol.jpg" />
+    <EmbeddedResource Include="Textures\W101_1.PNG" />
+    <EmbeddedResource Include="Textures\W101_2.PNG" />
+    <EmbeddedResource Include="Textures\W102_1.PNG" />
+    <EmbeddedResource Include="Textures\W102_2.PNG" />
+    <EmbeddedResource Include="Textures\W103_1.PNG" />
+    <EmbeddedResource Include="Textures\W103_2.PNG" />
+    <EmbeddedResource Include="Textures\W17_1.PNG" />
+    <EmbeddedResource Include="Textures\wiz1.dds" />
+    <EmbeddedResource Include="Textures\wiz2.dds" />
     <None Include="sharpdx_direct3d11_1_effects_x64.dll">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
@@ -264,9 +378,6 @@
     <None Include="app.config">
       <SubType>Designer</SubType>
     </None>
-    <None Include="packages.config">
-      <SubType>Designer</SubType>
-    </None>
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>
@@ -279,6 +390,10 @@
     <None Include="Resources\terrain.dds">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <EmbeddedResource Include="Textures\cat_diff.tga" />
+    <EmbeddedResource Include="Textures\cat_norm.tga" />
+    <EmbeddedResource Include="Textures\cat_spec.tga" />
+    <EmbeddedResource Include="Textures\treasure_chest.mtl" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\VMaskCol.jpg">
@@ -369,15 +484,19 @@
       <Install>true</Install>
     </BootstrapperPackage>
   </ItemGroup>
-  <ItemGroup />
+  <ItemGroup>
+    <Folder Include="TexturesV2\" />
+  </ItemGroup>
+  <ItemGroup>
+    <WCFMetadata Include="Connected Services\" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
-  <Import Project="..\..\nugetrepositories\AssimpNet.3.3.2\build\AssimpNet.targets" Condition="Exists('..\..\nugetrepositories\AssimpNet.3.3.2\build\AssimpNet.targets')" />
+  <Import Project="..\packages\AssimpNet.3.3.2\build\AssimpNet.targets" Condition="Exists('..\packages\AssimpNet.3.3.2\build\AssimpNet.targets')" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
       <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
     </PropertyGroup>
-    <Error Condition="!Exists('..\..\nugetrepositories\AssimpNet.3.3.2\build\AssimpNet.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\..\nugetrepositories\AssimpNet.3.3.2\build\AssimpNet.targets'))" />
-    <Error Condition="!Exists('..\..\nugetrepositories\NUnit.3.10.1\build\NUnit.props')" Text="$([System.String]::Format('$(ErrorText)', '..\..\nugetrepositories\NUnit.3.10.1\build\NUnit.props'))" />
+    <Error Condition="!Exists('..\packages\AssimpNet.3.3.2\build\AssimpNet.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\AssimpNet.3.3.2\build\AssimpNet.targets'))" />
   </Target>
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
        Other similar extension points exist, see Microsoft.Common.targets.

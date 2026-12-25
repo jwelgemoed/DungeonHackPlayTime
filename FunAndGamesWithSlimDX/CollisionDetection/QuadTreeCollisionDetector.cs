@@ -8,7 +8,7 @@ namespace DungeonHack.CollisionDetection
 {
     public class QuadTreeCollisionDetector : ICollisionDetector
     {
-        public Camera Camera { get; set; }
+        public ICamera Camera { get; set; }
         public QuadTreeNode CurrentNode { get; set; }
         
         public Vector3[] HasCollided()

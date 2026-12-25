@@ -16,20 +16,22 @@ namespace DungeonHack.QuadTree
         public IList<QuadTreeNode> LeafNodeList { get; private set; }
 
         private readonly Device _device;
+        private readonly BufferFactory _bufferFactory;
 
         public QuadTreeBuilder(Device device)
         {
             _device = device;
+            _bufferFactory = new BufferFactory(_device);
         }
 
-        public QuadTreeNode BuildTree(IEnumerable<Polygon> polygons)
+        public QuadTreeNode BuildTree(List<Polygon> polygons)
         {
             NumberOfNodes = 1;
 
             LeafNodeList = new List<QuadTreeNode>();
            
-            Vector3 minimumVector = new Vector3();
-            Vector3 maximumVector = new Vector3();
+            var minimumVector = new Vector3();
+            var maximumVector = new Vector3();
 
             foreach (var polygon in polygons)
             {
@@ -67,15 +69,15 @@ namespace DungeonHack.QuadTree
                 }
             }
 
-            QuadTreeNode rootNode = new QuadTreeNode()
+            var rootNode = new QuadTreeNode()
             {
                 Id = NumberOfNodes,
-                Polygons = polygons.ToList(),
+                Polygons = polygons,
                 BoundingBox = new AABoundingBox(new BoundingBox()
                 {
                     Minimum = minimumVector,
                     Maximum = maximumVector
-                }, new BufferFactory(_device))
+                }, _bufferFactory)
             };
 
             BuildQuadTree(rootNode, polygons, 0);
@@ -87,29 +89,34 @@ namespace DungeonHack.QuadTree
 
         private void MarkLeaves(QuadTreeNode node)
         {
-            if ((node.Octant1 == null) && (node.Octant2 == null) && (node.Octant3 == null) && (node.Octant4 == null))
+            while (true)
             {
-                node.IsLeaf = true;
+                if ((node.Octant1 == null) && (node.Octant2 == null) && (node.Octant3 == null) && (node.Octant4 == null))
+                {
+                    node.IsLeaf = true;
 
-                LeafNodeList.Add(node);
-                return;
+                    LeafNodeList.Add(node);
+                    return;
+                }
+
+                if (node.Octant1 != null) MarkLeaves(node.Octant1);
+
+                if (node.Octant2 != null) MarkLeaves(node.Octant2);
+
+                if (node.Octant3 != null) MarkLeaves(node.Octant3);
+
+                if (node.Octant4 != null)
+                {
+                    node = node.Octant4;
+                    continue;
+                }
+
+                break;
             }
-
-            if (node.Octant1 != null)
-                MarkLeaves(node.Octant1);
-
-            if (node.Octant2 != null)
-                MarkLeaves(node.Octant2);
-
-            if (node.Octant3 != null)
-                MarkLeaves(node.Octant3);
-
-            if (node.Octant4 != null)
-                MarkLeaves(node.Octant4);
         }
 
 
-        private void BuildQuadTree(QuadTreeNode node, IEnumerable<Polygon> polygons, int treeDepth)
+        private void BuildQuadTree(QuadTreeNode node, IList<Polygon> polygons, int treeDepth)
         {
             TreeDepth = treeDepth;
 
@@ -139,11 +146,11 @@ namespace DungeonHack.QuadTree
                                            node, polygons, treeDepth);
         }
 
-        public QuadTreeNode CreateQuadTreeNode(Vector3 minimum, Vector3 maximum, QuadTreeNode parent, IEnumerable<Polygon> polygons, int treeDepth)
+        public QuadTreeNode CreateQuadTreeNode(Vector3 minimum, Vector3 maximum, QuadTreeNode parent, IList<Polygon> polygons, int treeDepth)
         {
             NumberOfNodes++;
 
-            QuadTreeNode node = new QuadTreeNode
+            var node = new QuadTreeNode
             {
                 Id = NumberOfNodes,
                 Parent = parent,
@@ -151,15 +158,17 @@ namespace DungeonHack.QuadTree
             };
 
             //contained or intersected polygons...that means intersected polygons will end up in more than 1 octant.
-            var containedPolygons = polygons.Where(x => node.BoundingBox.BoundingBox.Contains(x.BoundingBox.BoundingBox) != ContainmentType.Disjoint);
+            var containedPolygons = polygons
+                .Where(x =>
+                    node.BoundingBox.BoundingBox.Contains(x.BoundingBox.BoundingBox) != ContainmentType.Disjoint
+                ).ToList();
 
-            if (containedPolygons.Count() == 0)
+            if (!containedPolygons.Any())
                 return null;
 
-            node.Polygons = containedPolygons.ToList();
+            node.Polygons = containedPolygons;
 
-            if ((node.Polygons.Count() > 64) &&
-                    (treeDepth < 2))
+            if (node.Polygons.Count > 64 && treeDepth < 2)
             { 
                 BuildQuadTree(node, containedPolygons, treeDepth + 1);
             }

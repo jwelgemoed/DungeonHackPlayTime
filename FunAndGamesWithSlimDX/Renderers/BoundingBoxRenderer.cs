@@ -15,7 +15,7 @@ namespace DungeonHack.Renderers
         private readonly TextureDictionary _textureDictionary;
         private readonly DeviceContext _immediateContext;
         private readonly DeviceContext[] _deferredContexts;
-        private readonly Camera _camera;
+        private readonly ICamera _camera;
         private readonly LightShader _shader;
         private readonly object _lock = new object();
 
@@ -23,7 +23,7 @@ namespace DungeonHack.Renderers
                             TextureDictionary textureDictionary,
                             DeviceContext immediateContext,
                             DeviceContext[] deferredContexts,
-                            Camera camera,
+                            ICamera camera,
                             LightShader shader)
         {
             _materialDictionary = materialDictionary;

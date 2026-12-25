@@ -5,15 +5,15 @@ using System.Runtime.InteropServices;
 namespace DungeonHack.DirectX.ConstantBuffer
 {
     //Pointlight size = 80 = 272
-    [StructLayout(LayoutKind.Sequential, Size=832)]
+    [StructLayout(LayoutKind.Sequential, Size = 1696)]//Size=832)]
     public struct ConstantBufferPerFrame
     {
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 1)]
         public DirectionalLight[] DirectionalLight;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 1)]
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10)]
         public Spotlight[] SpotLight;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 10)]
-        public PointLight[] PointLight;
+        public DungeonHack.Lights.PointLight[] PointLight;
         public Vector3 CameraPosition;
         public float FogStart;
         public float FogEnd;
@@ -22,6 +22,7 @@ namespace DungeonHack.DirectX.ConstantBuffer
         public float gMinTessDistance;
         public float gMinTessFactor;
         public float gMaxTessFactor;
-        public Vector2 pad;
+        public int FogEnabled;
+        public float pad;
     }
 }

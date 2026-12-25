@@ -1,8 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace MazeEditor
 {
@@ -10,22 +7,18 @@ namespace MazeEditor
     public class CorridorCreator
     {
         private Dungeon _dungeon;
-        private Canvas _canvas;
         private Random _random;
         private List<Tuple<int, int>> _cells;
+        private List<Tuple<int, int>> _availablePlacementCells;
         private int _step = 2;
         private int[] _dx = { -1, 1, 0, 0 };
         private int[] _dy = { 0, 0, -1, 1 };
-        private int _gridSize = 8;
-        private Brush _corridorBrush;
 
-        public CorridorCreator(Dungeon dungeon, Canvas canvas)
+        public CorridorCreator(Dungeon dungeon)
         {
             _dungeon = dungeon;
             _random = new Random((int)DateTime.Now.Ticks);
             _cells = new List<Tuple<int, int>>();
-            _canvas = canvas;
-            _corridorBrush = new SolidColorBrush(Color.FromRgb(0, 0, 100));
         }
 
         public void GrowingTree(bool visualize, SelectionMethodType selectionMethod)
@@ -33,7 +26,7 @@ namespace MazeEditor
             var firstPosition = FindNextXY();
             _cells.Add(firstPosition);
 
-            while (_cells.Any())
+            while (_cells.Count > 0)
             {
                 int index = GetNextCellIndex(selectionMethod);
                 int x = _cells[index].Item1;
@@ -72,7 +65,10 @@ namespace MazeEditor
                             _dungeon.GridBoard.Grid[startx, j] = NodeType.Corridor;
                         }
 
-                        System.Threading.Thread.Sleep(1);
+                        if (visualize)
+                        {
+                            System.Threading.Thread.Sleep(1);
+                        }
 
                         _cells.Add(new Tuple<int, int>(nx, ny));
                         emptyCellfound = true;
@@ -89,38 +85,68 @@ namespace MazeEditor
 
         public void SetPlayerStartRandomLocation()
         {
-            bool placed = false;
-            Random random = new Random();
+            var location = GetRandomAvailablePlacementCell();
 
-            while (!placed)
+            if (location != null)
             {
-                int x = _random.Next(_dungeon.GridBoard.SizeX);
-                int y = _random.Next(_dungeon.GridBoard.SizeY);
-
-                if (_dungeon.GridBoard.Grid[x, y] == NodeType.Corridor || 
-                    _dungeon.GridBoard.Grid[x, y] == NodeType.Room)
-                {
-                    _dungeon.GridBoard.Grid[x, y] = NodeType.PlayerStart;
-                    placed = true;
-                }
+                _dungeon.GridBoard.Grid[location.Item1, location.Item2] = NodeType.PlayerStart;
             }
         }
 
         public void SetItemLocation()
         {
-            bool placed = false;
-            Random random = new Random();
+            var location = GetRandomAvailablePlacementCell();
 
-            while (!placed)
+            if (location != null)
             {
-                int x = _random.Next(_dungeon.GridBoard.SizeX);
-                int y = _random.Next(_dungeon.GridBoard.SizeY);
+                _dungeon.GridBoard.Grid[location.Item1, location.Item2] = NodeType.Item;
+            }
+        }
 
-                if (_dungeon.GridBoard.Grid[x, y] == NodeType.Corridor ||
-                    _dungeon.GridBoard.Grid[x, y] == NodeType.Room)
+        public void SetLights(int numberOfLights)
+        {
+            for (int i = 0; i < numberOfLights; i++)
+            {
+                var location = GetRandomAvailablePlacementCell();
+
+                if (location == null)
                 {
-                    _dungeon.GridBoard.Grid[x, y] = NodeType.Item;
-                    placed = true;
+                    return;
+                }
+
+                _dungeon.GridBoard.Grid[location.Item1, location.Item2] = NodeType.Light;
+            }
+        }
+
+        private Tuple<int, int> GetRandomAvailablePlacementCell()
+        {
+            EnsureAvailablePlacementCells();
+
+            if (_availablePlacementCells.Count == 0)
+                return null;
+
+            var index = _random.Next(_availablePlacementCells.Count);
+            var location = _availablePlacementCells[index];
+            _availablePlacementCells.RemoveAt(index);
+            return location;
+        }
+
+        private void EnsureAvailablePlacementCells()
+        {
+            if (_availablePlacementCells != null)
+                return;
+
+            _availablePlacementCells = new List<Tuple<int, int>>();
+
+            for (int x = 0; x < _dungeon.GridBoard.SizeX; x++)
+            {
+                for (int y = 0; y < _dungeon.GridBoard.SizeY; y++)
+                {
+                    if (_dungeon.GridBoard.Grid[x, y] == NodeType.Corridor ||
+                        _dungeon.GridBoard.Grid[x, y] == NodeType.Room)
+                    {
+                        _availablePlacementCells.Add(new Tuple<int, int>(x, y));
+                    }
                 }
             }
         }

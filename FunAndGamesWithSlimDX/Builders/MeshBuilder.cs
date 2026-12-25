@@ -7,6 +7,7 @@ using FunAndGamesWithSharpDX.Entities;
 using SharpDX;
 using SharpDX.Direct3D11;
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using DungeonHack.Engine;
@@ -31,7 +32,7 @@ namespace DungeonHack.Builders
 
         public PolygonBuilder New()
         {
-            _mesh = new Polygon(_device, _shader);
+            _mesh = new Polygon();
 
             return this;
         }
@@ -42,6 +43,10 @@ namespace DungeonHack.Builders
             if (_withTransformToWorld)
             {
                 TransformToWorld();
+            }
+            else
+            {
+                DoNotTransformToWorld();
             }
             GenerateTangentVectors();
             _mesh.VertexBuffer = _bufferFactory.GetVertexBuffer(_mesh.VertexData);
@@ -55,6 +60,10 @@ namespace DungeonHack.Builders
             if (_withTransformToWorld)
             {
                 TransformToWorld();
+            }
+            else
+            {
+                DoNotTransformToWorld();
             }
             GenerateTangentVectors();
             _mesh.VertexBuffer = _bufferFactory.GetVertexBuffer(_mesh.VertexData);
@@ -96,6 +105,18 @@ namespace DungeonHack.Builders
         public PolygonBuilder SetTranslationMatrix(Matrix translationMatrix)
         {
             _mesh.TranslationMatrix = translationMatrix;
+            return this;
+        }
+
+        public PolygonBuilder SetOriginVector(Vector3 origin)
+        {
+            _mesh.OriginVector = origin;
+            return this;
+        }
+
+        public PolygonBuilder SetDirectionVector(Vector3 direction)
+        {
+            _mesh.Direction = direction;
             return this;
         }
 
@@ -198,14 +219,14 @@ namespace DungeonHack.Builders
 
                     var data = inputLine.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
-                    _mesh.Model[i].x = float.Parse(data[0].Trim());
-                    _mesh.Model[i].y = float.Parse(data[1].Trim());
-                    _mesh.Model[i].z = float.Parse(data[2].Trim());
-                    _mesh.Model[i].tx = float.Parse(data[3].Trim());
-                    _mesh.Model[i].ty = float.Parse(data[4].Trim());
-                    _mesh.Model[i].nx = float.Parse(data[5].Trim());
-                    _mesh.Model[i].ny = float.Parse(data[6].Trim());
-                    _mesh.Model[i].nz = float.Parse(data[7].Trim());
+                    _mesh.Model[i].x = ParseModelFloat(data[0]);
+                    _mesh.Model[i].y = ParseModelFloat(data[1]);
+                    _mesh.Model[i].z = ParseModelFloat(data[2]);
+                    _mesh.Model[i].tx = ParseModelFloat(data[3]);
+                    _mesh.Model[i].ty = ParseModelFloat(data[4]);
+                    _mesh.Model[i].nx = ParseModelFloat(data[5]);
+                    _mesh.Model[i].ny = ParseModelFloat(data[6]);
+                    _mesh.Model[i].nz = ParseModelFloat(data[7]);
 
                 }
             }
@@ -213,6 +234,11 @@ namespace DungeonHack.Builders
             LoadVectorsFromModel(null, null);
 
             return this;
+        }
+
+        private static float ParseModelFloat(string value)
+        {
+            return float.Parse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture);
         }
 
         public PolygonBuilder WithTransformToWorld()
@@ -224,8 +250,11 @@ namespace DungeonHack.Builders
 
         private void RecalculateWorldMatrix()
         {
-            _mesh.WorldMatrix = _mesh.ScaleMatrix * _mesh.RotationMatrix;
-            _mesh.WorldMatrix = _mesh.WorldMatrix * _mesh.TranslationMatrix;
+            _mesh.WorldMatrix = _mesh.ScaleMatrix * _mesh.RotationMatrix * _mesh.TranslationMatrix;
+                //_mesh.TranslationMatrix * (_mesh.RotationMatrix * _mesh.ScaleMatrix);
+
+            //_mesh.WorldMatrix = _mesh.RotationMatrix * _mesh.ScaleMatrix;
+            //_mesh.WorldMatrix = _mesh.TranslationMatrix * _mesh.WorldMatrix;
         }
 
         private void TransformToWorld()
@@ -249,6 +278,26 @@ namespace DungeonHack.Builders
                     , _mesh.WorldMatrix);
 
                 _mesh.VertexData[i].Normal = normal;
+            }
+
+            var minimumVector = Vector3.TransformCoordinate(_mesh.BoundingBox.BoundingBox.Minimum, _mesh.WorldMatrix);
+            var maximumVector = Vector3.TransformCoordinate(_mesh.BoundingBox.BoundingBox.Maximum, _mesh.WorldMatrix);
+
+            _mesh.BoundingBox = new AABoundingBox(new BoundingBox(minimumVector, maximumVector), new BufferFactory(_device));
+
+        }
+
+        private void DoNotTransformToWorld()
+        {
+            RecalculateWorldMatrix();
+
+            _mesh.WorldVectors = new Vector3[_mesh.VertexData.Length];
+
+            for (int i = 0; i < _mesh.VertexData.Length; i++)
+            {
+                var vector = new Vector3(_mesh.VertexData[i].Position.X, _mesh.VertexData[i].Position.Y, _mesh.VertexData[i].Position.Z);
+
+                _mesh.WorldVectors[i] = vector;
             }
 
             var minimumVector = Vector3.TransformCoordinate(_mesh.BoundingBox.BoundingBox.Minimum, _mesh.WorldMatrix);

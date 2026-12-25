@@ -1,7 +1,7 @@
 ﻿//Frank Luna 
 #define NUM_DIRECTIONAL_LIGHTS 1
 #define NUM_POINT_LIGHTS 10
-#define NUM_SPOT_LIGHTS 1
+#define NUM_SPOT_LIGHTS 10
 
 struct DirectionalLight {
 	float4 Ambient;
@@ -215,6 +215,8 @@ cbuffer cbPerObject : register(b0)
 	matrix viewMatrix;
 	matrix viewProjectionMatrix;
 	Material material;
+	float blendAmount;
+	bool useDisplacementMap;
 };
 
 cbuffer cbPerFrame : register(b1)
@@ -230,7 +232,8 @@ cbuffer cbPerFrame : register(b1)
 	float gMinTessDistance;
 	float gMinTessFactor;
 	float gMaxTessFactor;
-	float2 pad;
+	bool fogEnabled;
+	float pad;
 };
 
 Texture2D shaderTexture;
@@ -411,14 +414,17 @@ DomainOut DS(PatchTess patchTess,
 	const float MipInterval = 20.0f; 
 	float mipLevel = clamp( (distance(dout.worldPosition, cameraPosition) - MipInterval) / MipInterval, 0.0f, 6.0f); 
 	
-	// Sample height map 
-	float h = displacementMap.SampleLevel(samLinear, dout.tex, mipLevel).r; 
-	
-	// Offset vertex along normal. 
-	float heightScale = 1.1f;
+	if (useDisplacementMap)
+	{
+		// Sample height map 
+		float h = displacementMap.SampleLevel(samLinear, dout.tex, mipLevel).r; 
+		
+		// Offset vertex along normal. 
+		float heightScale = 1.1f;
 
-	dout.worldPosition += float4((heightScale*(h-1))*dout.normal, 1.0f); 
-	dout.worldPosition.w = 1.0f;
+		dout.worldPosition += float4((heightScale*(h-1))*dout.normal, 1.0f); 
+		dout.worldPosition.w = 1.0f;
+	}
 	
 	// Project to homogeneous clip space. 
 	dout.position = mul(dout.worldPosition, viewProjectionMatrix);
@@ -443,7 +449,10 @@ float4 LightPixelShader(DomainOut input) : SV_TARGET
 	// Sample the pixel color from the texture using the sampler at this texture coordinate location.
 	textureColor = shaderTexture.Sample(SampleType, input.tex);
 	textureColor = float4(textureColor.rgb * textureColor.rgb, textureColor.a);
-	
+	float originalAlphaValue = textureColor.a;
+
+	//textureColor.a = blendAmount;
+
 	float3 bumpedNormalW = input.normal;
 
 	if (useNormalMap)
@@ -497,12 +506,16 @@ float4 LightPixelShader(DomainOut input) : SV_TARGET
 	// Add the specular component last to the output color.
 	color = saturate(color + specular);
 
-	// Set the color of the fog to grey
-	fogColor = float4(0.0f, 0.0f, 0.0f, 0.0f);
-	//The fog color equation then does a linear interpolation between the texture color and the fog color based on the fog factor.
+	if (fogEnabled)
+	{
+		// Set the color of the fog to grey
+		fogColor = float4(0.0f, 0.0f, 0.0f, 0.0f);
+		//The fog color equation then does a linear interpolation between the texture color and the fog color based on the fog factor.
 
-	// Calculate the final color using the fog effect equation.
-	color = input.fogFactor * color + (1.0 - input.fogFactor) * fogColor;
-	
+		// Calculate the final color using the fog effect equation.
+		color = input.fogFactor * color + (1.0 - input.fogFactor) * fogColor;
+	}
+	color.a = originalAlphaValue;
+
 	return color;
 }

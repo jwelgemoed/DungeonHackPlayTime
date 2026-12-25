@@ -11,7 +11,6 @@ using SharpDX;
 using SharpDX.Direct3D11;
 using System;
 using System.Collections.Generic;
-using System.Configuration;
 
 namespace MapEditor
 {
@@ -20,13 +19,13 @@ namespace MapEditor
         public List<Polygon> Meshes;
         private Vector3 _startingPosition;
         private Material _wallMaterial;
-        private PointLight _pointLight;
+        private DungeonHack.Lights.PointLight _pointLight;
         private DirectionalLight _directionalLight;
         private Spotlight _spotlight;
 
         private int _nodesVisited = 0;
 
-        public MapDemoRunner() : base(8.0f, true)
+        public MapDemoRunner(ICamera camera) : base(camera)
         {
             _wallMaterial = new Material()
             {
@@ -104,7 +103,7 @@ namespace MapEditor
         public override void InitializeScene()
         {
             var textureDictionary = new TextureDictionary(base.Renderer.Device);
-            textureDictionary.AddAllTextureFromPath(ConfigurationManager.AppSettings["ResourcePath"]);
+            textureDictionary.AddAllTexturesFromPath(ConfigManager.ResolveResourcePath());
 
             var materialDictionary = new MaterialDictionary();
             materialDictionary.AddMaterial(_wallMaterial);
@@ -127,7 +126,7 @@ namespace MapEditor
 
             LightEngine.AddDirectionalLight(_directionalLight);
 
-            _pointLight = new PointLight()
+            _pointLight = new DungeonHack.Lights.PointLight()
             {
                 Ambient = new Color4(0.5f, 0.5f, 0.0f, 1.0f),
                 Diffuse = new Color4(0.2f, 0.2f, 0.2f, 1.0f),
@@ -154,12 +153,20 @@ namespace MapEditor
             LightEngine.AddSpotLight(_spotlight);
         }
 
-        public void Dispose()
+        protected override void Dispose(bool disposing)
         {
-            foreach (var mesh in Meshes)
-                mesh.Dispose();
+            if (disposing)
+            {
+                if (Meshes != null)
+                {
+                    foreach (var mesh in Meshes)
+                    {
+                        mesh.Dispose();
+                    }
+                }
+            }
 
-            Shader.Dispose();
+            base.Dispose(disposing);
         }
 
         public override void PreRenderScene()
@@ -173,6 +180,11 @@ namespace MapEditor
         }
 
         protected override void OnFirePrimary()
+        {
+            throw new NotImplementedException();
+        }
+
+        protected override void OnFireSecondary()
         {
             throw new NotImplementedException();
         }

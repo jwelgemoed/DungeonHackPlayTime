@@ -1,12 +1,15 @@
-﻿using DungeonHack.DirectX;
+﻿using System;
+using System.Threading;
+using DungeonHack.DirectX;
+using DungeonHack.Engine;
 using FunAndGamesWithSharpDX.Engine;
 using FunAndGamesWithSharpDX.Entities;
 using SharpDX;
-using SharpDX.Direct3D11;
+using Buffer = SharpDX.Direct3D11.Buffer;
 
 namespace DungeonHack.Entities
 {
-    public class AABoundingBox
+    public class AABoundingBox : IDisposable
     {
         public BoundingBox BoundingBox { get; set; }
 
@@ -23,7 +26,7 @@ namespace DungeonHack.Entities
         public Buffer BoundingBoxVertexBuffer { get; set; }
         public Buffer BoundingBoxIndexBuffer { get; set; }
 
-        public float DistanceToCamera(Camera camera)
+        public float DistanceToCamera(ICamera camera)
         {
             return Vector4.Distance(Center, new Vector4(camera.EyeAt, 1.0f));
         }
@@ -38,17 +41,17 @@ namespace DungeonHack.Entities
             return BoundingBox.Contains(boundingSphere) != ContainmentType.Disjoint;
         }
 
-        public bool ContainsOrIntersectsCamera(Camera camera)
+        public bool ContainsOrIntersectsCamera(ICamera camera)
         {
             return BoundingBox.Contains(camera.EyeAt) != ContainmentType.Disjoint;
         }
 
-        public bool CollidesWithCamera(Camera camera)
+        public bool CollidesWithCamera(ICamera camera)
         {
             return BoundingBox.Intersects(camera.CameraSphere);
         }
 
-        public AABoundingBox(BoundingBox box, BufferFactory bufferFactory)
+        public AABoundingBox(BoundingBox box, BufferFactory bufferFactory = null)
         {
             BoundingBox = box;
             var corners = box.GetCorners();
@@ -66,7 +69,7 @@ namespace DungeonHack.Entities
             var minimum = BoundingBox.Minimum;
             var maximum = BoundingBox.Maximum;
 
-            var halfPoint = maximum - minimum;
+            var halfPoint = (maximum - minimum) / 2;
             Center = new Vector4(minimum + halfPoint, 1.0f);
 
             Indexes = new short[] 
@@ -118,9 +121,12 @@ namespace DungeonHack.Entities
 	            //0, 6, 5,
              //   1, 6, 0
             };
-
-            BoundingBoxVertexBuffer = bufferFactory.GetVertexBuffer(VertexData);
-            BoundingBoxIndexBuffer = bufferFactory.GetIndexBuffer(Indexes);
+            
+            if (bufferFactory != null)
+            {
+                BoundingBoxVertexBuffer = bufferFactory.GetVertexBuffer(VertexData);
+                BoundingBoxIndexBuffer = bufferFactory.GetIndexBuffer(Indexes);
+            }
 
             var front = new SharpDX.Plane(corners[Indexes[4]], corners[Indexes[5]], corners[Indexes[6]]);
             var back = new SharpDX.Plane(corners[Indexes[2]], corners[Indexes[1]], corners[Indexes[0]]);
@@ -128,6 +134,14 @@ namespace DungeonHack.Entities
             var bottom = new SharpDX.Plane(corners[Indexes[3]], corners[Indexes[2]], corners[Indexes[6]]);
             var left = new SharpDX.Plane(corners[Indexes[0]], corners[Indexes[4]], corners[Indexes[7]]);
             var right = new SharpDX.Plane(corners[Indexes[6]], corners[Indexes[5]], corners[Indexes[1]]);
+        }
+
+        public void Dispose()
+        {
+            BoundingBoxVertexBuffer?.Dispose();
+            Interlocked.Decrement(ref GlobalItemCount.VertexBufferCount);
+            BoundingBoxIndexBuffer?.Dispose();
+            Interlocked.Decrement(ref GlobalItemCount.IndexBufferCount);
         }
     }
 }

@@ -1,9 +1,11 @@
 ﻿using System;
+using System.Threading;
 using DungeonHack.DirectX;
+using DungeonHack.Engine;
 using FunAndGamesWithSharpDX.Entities;
 using SharpDX;
+using SharpDX.Direct3D11;
 using Buffer = SharpDX.Direct3D11.Buffer;
-using Device = SharpDX.Direct3D11.Device;
 
 namespace DungeonHack.Entities
 {
@@ -13,15 +15,19 @@ namespace DungeonHack.Entities
 
         public Buffer IndexBuffer { get; set; }
 
-        public Vertex[] VertexData { get; set; }
+        public Vertex[] VertexData;
 
-        public Vector3[] WorldVectors { get; set; }
+        public Vector3[] WorldVectors;
 
-        public short[] IndexData { get; set; }
+        public Vector3 OriginVector;
 
-        public Model[] Model { get; set; }
+        public Vector3 Direction;
 
-        public Vector3 Normal { get { return VertexData[0].Normal; } }
+        public short[] IndexData;
+
+        public Model[] Model;
+
+        public Vector3 Normal => VertexData[0].Normal;
 
         public AABoundingBox BoundingBox { get; set; }
 
@@ -33,11 +39,11 @@ namespace DungeonHack.Entities
         public Matrix RotationMatrix { get; set; }
         public Matrix WorldMatrix { get; set; }
 
-        public bool HasBeenUsedAsSplitPlane { get; set; }
-
         public PolygonType PolygonType { get; set; }
 
-        public Polygon(Device device, LightShader shader)
+        public bool IsRenderedThisFrame { get; set; }
+
+        public Polygon()
         {
             ScaleMatrix = Matrix.Identity;
             TranslationMatrix = Matrix.Identity;
@@ -45,12 +51,55 @@ namespace DungeonHack.Entities
             WorldMatrix = Matrix.Identity;
         }
 
+        public void TransformToWorld()
+        {
+            //RecalculateWorldMatrix();
+
+            WorldVectors = new Vector3[VertexData.Length];
+
+            for (int i = 0; i < WorldVectors.Length; i++)
+            {
+                var vector = new Vector3(VertexData[i].Position.X, VertexData[i].Position.Y, VertexData[i].Position.Z);
+
+                var vertex = Vector3.TransformCoordinate(vector, WorldMatrix);
+
+                WorldVectors[i] = vertex;
+
+                VertexData[i].Position = new Vector4(vertex.X, vertex.Y, vertex.Z, 1.0f);
+
+                VertexData[i].Normal = Vector3.TransformNormal(
+                    VertexData[i].Normal
+                    , WorldMatrix);
+            }
+
+            var minimumVector = Vector3.TransformCoordinate(BoundingBox.BoundingBox.Minimum, WorldMatrix);
+            var maximumVector = Vector3.TransformCoordinate(BoundingBox.BoundingBox.Maximum, WorldMatrix);
+
+
+            BoundingBox = new AABoundingBox(new BoundingBox(minimumVector, maximumVector), null);
+        }
+
+        public void RecalculateWorldMatrix()
+        {
+            WorldMatrix = ScaleMatrix * RotationMatrix * TranslationMatrix;
+            //WorldMatrix = WorldMatrix * TranslationMatrix;
+        }
+
         public void Dispose()
         {
             if (VertexBuffer != null)
+            {
                 VertexBuffer.Dispose();
+                Interlocked.Decrement(ref GlobalItemCount.VertexBufferCount);
+            }
+
             if (IndexBuffer != null)
+            {
                 IndexBuffer.Dispose();
+                Interlocked.Decrement(ref GlobalItemCount.IndexBufferCount);
+            }
+
+            BoundingBox?.Dispose();
         }
     }
 }

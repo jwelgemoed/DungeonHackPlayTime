@@ -1,7 +1,9 @@
 ﻿using DungeonHack;
 using DungeonHack.Builders;
 using DungeonHack.DirectX;
+using DungeonHack.OcTree;
 using DungeonHack.QuadTree;
+using FunAndGamesWithSharpDX.Engine;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,9 +34,49 @@ namespace MazeEditor
         public MainWindow()
         {
             InitializeComponent();
-            _mazeRunner = new MazeRunner();
+            Closed += MainWindow_Closed;
+        }
 
-            _mazeRunner.Initialize();
+        private bool EnsureMazeRunnerInitialized()
+        {
+            if (_mazeRunner != null)
+            {
+                return true;
+            }
+
+            try
+            {
+                _mazeRunner = new MazeRunner(new Camera() { Height = 8.0f, RestrictMovementPlaneXZ = true });
+                _mazeRunner.Initialize();
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _mazeRunner?.Dispose();
+                _mazeRunner = null;
+                MessageBox.Show(this, ex.Message, "Unable to initialize dungeon runner", MessageBoxButton.OK, MessageBoxImage.Error);
+
+                return false;
+            }
+        }
+
+        private bool EnsureDungeonCreated()
+        {
+            if (_dungeon != null)
+            {
+                return true;
+            }
+
+            MessageBox.Show(this, "Create a maze before entering the dungeon.", "Maze required", MessageBoxButton.OK, MessageBoxImage.Information);
+
+            return false;
+        }
+
+        private void MainWindow_Closed(object sender, EventArgs e)
+        {
+            _mazeRunner?.Dispose();
+            _mazeRunner = null;
         }
 
         private void Button_Click(object sender, RoutedEventArgs e)
@@ -74,11 +116,12 @@ namespace MazeEditor
                 }
             }
 
-            CorridorCreator corridorCreator = new CorridorCreator(_dungeon, canvas);
+            CorridorCreator corridorCreator = new CorridorCreator(_dungeon);
 
             corridorCreator.GrowingTree(false, SelectionMethod);
 
             corridorCreator.SetItemLocation();
+            corridorCreator.SetLights(100);
             corridorCreator.SetPlayerStartRandomLocation();
 
             dungeonView.DrawCanvas();
@@ -115,37 +158,45 @@ namespace MazeEditor
 
         private void Button_Click_1(object sender, RoutedEventArgs e)
         {
+            if (!EnsureDungeonCreated() || !EnsureMazeRunnerInitialized())
+            {
+                return;
+            }
+
             BufferFactory bufferFactory = new BufferFactory(_mazeRunner.Device);
             GlobalVertexList globalVertexList = new GlobalVertexList();
             GridPolygonBuilder builder = new GridPolygonBuilder(_dungeon.GridBoard, 
                 _mazeRunner.Device, _mazeRunner.Shader, bufferFactory, globalVertexList);
             var meshList = builder.GeneratePolygons();
 
-            _mazeRunner.Meshes = meshList.ToList();
+            _mazeRunner.Meshes = meshList;
 
-            var quadTreeBuilder = new QuadTreeBuilder(_mazeRunner.Device);
-            var quadtreeNode = quadTreeBuilder.BuildTree(_mazeRunner.Meshes);
-            _mazeRunner.QuadTreeNode = quadtreeNode;
-            _mazeRunner.QuadTreeLeafNodes = quadTreeBuilder.LeafNodeList;
+            var ocTreeBuilder = new OcTreeBuilder(_mazeRunner.Device);
+            var ocTreeNode = ocTreeBuilder.BuildTree(_mazeRunner.Meshes);
+            _mazeRunner.OcTreeNode = ocTreeNode;
+            _mazeRunner.OcTreeLeafNodes = ocTreeBuilder.LeafNodeList;
+            
             _mazeRunner.Dungeon = _dungeon;
             _mazeRunner.InitializeScene();
 
-            int numberOfNodes = quadTreeBuilder.NumberOfNodes;
-            int treeDepth = quadTreeBuilder.TreeDepth;
-           
             _mazeRunner.Start();
             _mazeRunner.Run();
         }
 
         private void btnQuadTree_Click(object sender, RoutedEventArgs e)
         {
+            if (!EnsureDungeonCreated() || !EnsureMazeRunnerInitialized())
+            {
+                return;
+            }
+
             BufferFactory bufferFactory = new BufferFactory(_mazeRunner.Device);
             GlobalVertexList globalVertexList = new GlobalVertexList();
             GridPolygonBuilder builder = new GridPolygonBuilder(_dungeon.GridBoard, 
                 _mazeRunner.Device, _mazeRunner.Shader, bufferFactory, globalVertexList);
             var meshList = builder.GeneratePolygons();
 
-            _mazeRunner.Meshes = meshList.ToList();
+            _mazeRunner.Meshes = meshList;
 
             var quadTreeBuilder = new QuadTreeBuilder(_mazeRunner.Device);
             var root = quadTreeBuilder.BuildTree(_mazeRunner.Meshes);

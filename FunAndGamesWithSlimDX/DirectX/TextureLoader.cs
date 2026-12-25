@@ -19,6 +19,7 @@
 // THE SOFTWARE.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -50,6 +51,33 @@ namespace CommonDX
                 null,
                 0.0,
                 SharpDX.WIC.BitmapPaletteType.Custom);
+
+            return formatConverter;
+        }
+
+        /// <summary>
+        /// Loads a bitmap using WIC.
+        /// </summary>
+        /// <param name="deviceManager"></param>
+        /// <param name="filename"></param>
+        /// <returns></returns>
+        public static SharpDX.WIC.BitmapSource LoadBitmap(SharpDX.WIC.ImagingFactory2 factory, Stream stream)
+        {
+            var bitmapDecoder = new SharpDX.WIC.BitmapDecoder(
+                factory,
+                stream,
+                SharpDX.WIC.DecodeOptions.CacheOnDemand
+                );
+
+            var formatConverter = new SharpDX.WIC.FormatConverter(factory);
+
+            formatConverter.Initialize(
+                bitmapDecoder.GetFrame(0),
+                SharpDX.WIC.PixelFormat.Format32bppBGRA,//.Format32bppPRGBA,
+                SharpDX.WIC.BitmapDitherType.None,
+                null,
+                0.0,
+                SharpDX.WIC.BitmapPaletteType.Custom) ;
 
             return formatConverter;
         }

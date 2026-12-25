@@ -25,3 +25,7 @@
 *.force
 /MazeEditor/bin/Debug/Shaders
 /.vs/DungeonHackPlayTime/v16
+*.suo
+/Caster/bin/Debug
+/.vs/DungeonHackPlayTime/DesignTimeBuild/.dtbcache.v2
+/Conway/bin/Debug

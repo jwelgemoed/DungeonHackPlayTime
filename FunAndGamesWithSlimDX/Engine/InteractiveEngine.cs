@@ -22,7 +22,7 @@ namespace DungeonHack.Engine
             _aspectRatio = renderer.AspectRatio();
         }
 
-        public Polygon GetPickedPolygon(Point sc, Camera camera, RenderedItems renderedItems)
+        public Polygon GetPickedPolygon(Point sc, ICamera camera, RenderedItems renderedItems)
         {
             int numberOfThreads = renderedItems.RenderedItemLists.Length;
 

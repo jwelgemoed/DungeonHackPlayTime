@@ -1,0 +1,58 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug MazeEditor",
+            "type": "clr",
+            "request": "launch",
+            "preLaunchTask": "build MazeEditor Debug",
+            "program": "${workspaceFolder}/MazeEditor/bin/Debug/MazeEditor.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}/MazeEditor/bin/Debug",
+            "justMyCode": false,
+            "symbolOptions": {
+                "searchPaths": [
+                    "${workspaceFolder}/MazeEditor/bin/Debug",
+                    "C:/git/build"
+                ],
+                "searchMicrosoftSymbolServer": false
+            },
+            "stopAtEntry": false
+        },
+        {
+            "name": "Attach to MazeEditor",
+            "type": "clr",
+            "request": "attach",
+            "processId": "${command:pickProcess}",
+            "justMyCode": false,
+            "symbolOptions": {
+                "searchPaths": [
+                    "${workspaceFolder}/MazeEditor/bin/Debug",
+                    "C:/git/build"
+                ],
+                "searchMicrosoftSymbolServer": false
+            }
+        },
+        {
+            // Use IntelliSense to find out which attributes exist for C# debugging
+            // Use hover for the description of the existing attributes
+            // For further information visit https://github.com/OmniSharp/omnisharp-vscode/blob/master/debugger-launchjson.md
+            "name": ".NET Core Launch (console)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            // If you have changed target frameworks, make sure to update the program path.
+            "program": "${workspaceFolder}/WorldEditor/bin/Debug/netcoreapp3.1/WorldEditor.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/WorldEditor",
+            // For more information about the 'console' field, see https://aka.ms/VSCode-CS-LaunchJson-Console
+            "console": "internalConsole",
+            "stopAtEntry": false
+        },
+        {
+            "name": ".NET Core Attach",
+            "type": "coreclr",
+            "request": "attach"
+        }
+    ]
+}

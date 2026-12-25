@@ -11,10 +11,10 @@ namespace FunAndGamesWithSharpDX.Menus
     public partial class OptionsWindow : Form
     {
         private readonly Renderer _renderer;
-        private readonly Camera _camera;
+        private readonly ICamera _camera;
         private readonly LightShader _shader;
 
-        public OptionsWindow(Renderer renderer, LightShader shader, DungeonHack.Engine.Engine.FrameRateStats frameRateStats, Camera camera, int MouseSensitivity)
+        public OptionsWindow(Renderer renderer, LightShader shader, DungeonHack.Engine.Engine.FrameRateStats frameRateStats, ICamera camera, int MouseSensitivity)
         {
             InitializeComponent();
             _renderer = renderer;

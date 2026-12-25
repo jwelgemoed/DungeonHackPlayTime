@@ -22,15 +22,27 @@ namespace DungeonHack.DirectX
         private SamplerState _normalMapSamplerState;
         private SamplerState _displacementSamplerState;
         private InputElement[] _elements;
+        private VertexShader _vertexShader;
+        private PixelShader _pixelShader;
+        private HullShader _hullShader;
+        private DomainShader _domainShader;
+        private ShaderResourceView[] _deferredDiffuseResources;
+        private ShaderResourceView[] _deferredNormalResources;
+        private ShaderResourceView[] _deferredSpecularResources;
+        private ShaderResourceView[] _deferredDisplacementResources;
+        private ShaderResourceView _immediateDiffuseResource;
+        private ShaderResourceView _immediateNormalResource;
+        private ShaderResourceView _immediateSpecularResource;
+        private ShaderResourceView _immediateDisplacementResource;
 
-        private ConstantBuffer<ConstantBufferPerObject> _objectConstantBuffer;
+        private ConstantBuffer<ConstantBufferPerObject> _immediateObjectConstantBuffer;
+        private ConstantBuffer<ConstantBufferPerObject>[] _deferredObjectConstantBuffers;
         private ConstantBuffer<ConstantBufferPerFrame> _frameConstantBuffer;
 
         private ConstantBufferPerFrame _constantBufferPerFrame;
-        private ConstantBufferPerObject _constantBufferPerObject;
+        private ConstantBufferPerObject _immediateConstantBufferPerObject;
+        private ConstantBufferPerObject[] _deferredConstantBuffersPerObject;
         private SamplerState _specularMapSamplerState;
-
-        private object _lock = new object();
 
         public LightShader(Renderer renderer)
         {
@@ -47,30 +59,41 @@ namespace DungeonHack.DirectX
 
             var fileName = basePath + @"\Shaders\LightTexture.hlsl";
 
-            var bytecode = ShaderBytecode.CompileFromFile(fileName, "LightVertexShader", "vs_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization);
-            var vertexShader = new VertexShader(_device, bytecode);
+            var bytecode = ShaderBytecode.CompileFromFile(fileName, "LightVertexShader", "vs_5_0", GetShaderFlags());
+            _vertexShader = new VertexShader(_device, bytecode);
 
             _layout = new InputLayout(_device, bytecode, _elements);
             bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(fileName, "LightPixelShader", "ps_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization);
-            var pixelShader = new PixelShader(_device, bytecode);
+            bytecode = ShaderBytecode.CompileFromFile(fileName, "LightPixelShader", "ps_5_0", GetShaderFlags());
+            _pixelShader = new PixelShader(_device, bytecode);
             bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(fileName, "HS", "hs_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization);
-            var hullShader = new HullShader(_device, bytecode);
+            bytecode = ShaderBytecode.CompileFromFile(fileName, "HS", "hs_5_0", GetShaderFlags());
+            _hullShader = new HullShader(_device, bytecode);
             bytecode.Dispose();
 
-            bytecode = ShaderBytecode.CompileFromFile(fileName, "DS", "ds_5_0", ShaderFlags.Debug | ShaderFlags.SkipOptimization);
-            var domainShader = new DomainShader(_device, bytecode);
+            bytecode = ShaderBytecode.CompileFromFile(fileName, "DS", "ds_5_0", GetShaderFlags());
+            _domainShader = new DomainShader(_device, bytecode);
             bytecode.Dispose();
 
-            _objectConstantBuffer = new ConstantBuffer<ConstantBufferPerObject>(_device);
+            _immediateObjectConstantBuffer = new ConstantBuffer<ConstantBufferPerObject>(_device);
+            _deferredObjectConstantBuffers = new ConstantBuffer<ConstantBufferPerObject>[_deferredContexts.Length];
+
+            for (int i = 0; i < _deferredObjectConstantBuffers.Length; i++)
+            {
+                _deferredObjectConstantBuffers[i] = new ConstantBuffer<ConstantBufferPerObject>(_device);
+            }
 
             _frameConstantBuffer = new ConstantBuffer<ConstantBufferPerFrame>(_device);
 
             _constantBufferPerFrame = new ConstantBufferPerFrame();
-            _constantBufferPerObject = new ConstantBufferPerObject();
+            _immediateConstantBufferPerObject = new ConstantBufferPerObject();
+            _deferredConstantBuffersPerObject = new ConstantBufferPerObject[_deferredContexts.Length];
+            _deferredDiffuseResources = new ShaderResourceView[_deferredContexts.Length];
+            _deferredNormalResources = new ShaderResourceView[_deferredContexts.Length];
+            _deferredSpecularResources = new ShaderResourceView[_deferredContexts.Length];
+            _deferredDisplacementResources = new ShaderResourceView[_deferredContexts.Length];
 
             SamplerStateDescription samplerDesc = CreateSamplerStateDescription();
 
@@ -88,15 +111,24 @@ namespace DungeonHack.DirectX
 
             _displacementSamplerState = new SamplerState(_device, displacementMapSamplerDesc);
 
-            BindImmediateContext(vertexShader, pixelShader, hullShader, domainShader);
+            BindImmediateContext(_vertexShader, _pixelShader, _hullShader, _domainShader);
 
             _constantBufferPerFrame.gMaxTessDistance = 100;
             _constantBufferPerFrame.gMinTessDistance = 250;
             _constantBufferPerFrame.gMinTessFactor = 3;
             _constantBufferPerFrame.gMaxTessFactor = 27;
 
-            BindDeferredContexts(vertexShader, pixelShader, hullShader, domainShader);
+            BindDeferredContexts(_vertexShader, _pixelShader, _hullShader, _domainShader);
         }
+
+            private static ShaderFlags GetShaderFlags()
+            {
+        #if DEBUG
+                return ShaderFlags.Debug | ShaderFlags.SkipOptimization;
+        #else
+                return ShaderFlags.OptimizationLevel3;
+        #endif
+            }
 
         private static SamplerStateDescription CreateSamplerStateDescription()
         {
@@ -120,19 +152,19 @@ namespace DungeonHack.DirectX
             _immediateContext.InputAssembler.InputLayout = _layout;
             _immediateContext.InputAssembler.PrimitiveTopology = SharpDX.Direct3D.PrimitiveTopology.PatchListWith3ControlPoints;
 
-            _immediateContext.VertexShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+            _immediateContext.VertexShader.SetConstantBuffer(0, _immediateObjectConstantBuffer.Buffer);
             _immediateContext.VertexShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
 
-            _immediateContext.PixelShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+            _immediateContext.PixelShader.SetConstantBuffer(0, _immediateObjectConstantBuffer.Buffer);
             _immediateContext.PixelShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
             _immediateContext.PixelShader.SetSampler(0, _samplerState);
             _immediateContext.PixelShader.SetSampler(1, _normalMapSamplerState);
 
-            _immediateContext.DomainShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+            _immediateContext.DomainShader.SetConstantBuffer(0, _immediateObjectConstantBuffer.Buffer);
             _immediateContext.DomainShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
             _immediateContext.DomainShader.SetSampler(0, _displacementSamplerState);
 
-            _immediateContext.HullShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+            _immediateContext.HullShader.SetConstantBuffer(0, _immediateObjectConstantBuffer.Buffer);
             _immediateContext.HullShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
 
             _immediateContext.VertexShader.Set(vertexShader);
@@ -147,16 +179,16 @@ namespace DungeonHack.DirectX
             {
                 _deferredContexts[i].InputAssembler.InputLayout = _layout;
                 _deferredContexts[i].InputAssembler.PrimitiveTopology = SharpDX.Direct3D.PrimitiveTopology.PatchListWith3ControlPoints;
-                _deferredContexts[i].VertexShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+                _deferredContexts[i].VertexShader.SetConstantBuffer(0, _deferredObjectConstantBuffers[i].Buffer);
                 _deferredContexts[i].VertexShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
-                _deferredContexts[i].PixelShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+                _deferredContexts[i].PixelShader.SetConstantBuffer(0, _deferredObjectConstantBuffers[i].Buffer);
                 _deferredContexts[i].PixelShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
                 _deferredContexts[i].PixelShader.SetSampler(0, _samplerState);
                 _deferredContexts[i].PixelShader.SetSampler(1, _normalMapSamplerState);
-                _deferredContexts[i].DomainShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+                _deferredContexts[i].DomainShader.SetConstantBuffer(0, _deferredObjectConstantBuffers[i].Buffer);
                 _deferredContexts[i].DomainShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
                 _deferredContexts[i].DomainShader.SetSampler(0, _displacementSamplerState);
-                _deferredContexts[i].HullShader.SetConstantBuffer(0, _objectConstantBuffer.Buffer);
+                _deferredContexts[i].HullShader.SetConstantBuffer(0, _deferredObjectConstantBuffers[i].Buffer);
                 _deferredContexts[i].HullShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
                 _deferredContexts[i].VertexShader.Set(vertexShader);
                 _deferredContexts[i].PixelShader.Set(pixelShader);
@@ -172,39 +204,112 @@ namespace DungeonHack.DirectX
                             Matrix viewProjectionMatrix, 
                             Texture texture, 
                             Vector3 cameraPosition, 
-                            Material material)
+                            Material material,
+                            float blendAmount = 0.0f,
+                            bool useDisplacementMap = true)
         {
-            lock (_lock)
-            {
-                _constantBufferPerObject.WorldMatrix = worldMatrix;
-                _constantBufferPerObject.WorldMatrix.Transpose();
-                _constantBufferPerObject.ViewMatrix = viewMatrix;
-                _constantBufferPerObject.ViewMatrix.Transpose();
-                _constantBufferPerObject.ViewProjectionMatrix = viewProjectionMatrix;
-                _constantBufferPerObject.ViewProjectionMatrix.Transpose();
-                _constantBufferPerObject.Material = material;
+            var constantBufferPerObject = _deferredConstantBuffersPerObject[threadNumber];
+            constantBufferPerObject.WorldMatrix = worldMatrix;
+            constantBufferPerObject.WorldMatrix.Transpose();
+            constantBufferPerObject.ViewMatrix = viewMatrix;
+            constantBufferPerObject.ViewMatrix.Transpose();
+            constantBufferPerObject.ViewProjectionMatrix = viewProjectionMatrix;
+            constantBufferPerObject.ViewProjectionMatrix.Transpose();
+            constantBufferPerObject.Material = material;
+            constantBufferPerObject.BlendAmount = blendAmount;
+            constantBufferPerObject.UseDisplacementMap = useDisplacementMap ? 1 : 0;
 
-                _objectConstantBuffer.UpdateValue(_deferredContexts[threadNumber], _constantBufferPerObject);
-            }
+            _deferredConstantBuffersPerObject[threadNumber] = constantBufferPerObject;
+            _deferredObjectConstantBuffers[threadNumber].UpdateValue(_deferredContexts[threadNumber], constantBufferPerObject);
 
-            _deferredContexts[threadNumber].PixelShader.SetShaderResource(0, texture.TextureData);
-
-            if (texture.NormalMapData != null)
-                _deferredContexts[threadNumber].PixelShader.SetShaderResource(1, texture.NormalMapData);
-
-            if (texture.SpecularMapData != null)
-                _deferredContexts[threadNumber].PixelShader.SetShaderResource(2, texture.SpecularMapData);
-
-            if (texture.DisplacementMapData != null)
-                _deferredContexts[threadNumber].DomainShader.SetShaderResource(0, texture.DisplacementMapData);
+            SetDeferredResources(threadNumber, texture);
 
             _deferredContexts[threadNumber].DrawIndexed(indexCount, 0, 0);
         }
 
-        public void UpdateFrameConstantBuffers(Camera camera)
+        public void RenderImmediateContext(int indexCount,
+                            Matrix worldMatrix,
+                            Matrix viewMatrix,
+                            Matrix viewProjectionMatrix,
+                            Texture texture,
+                            Vector3 cameraPosition,
+                            Material material)
+        {
+            _immediateConstantBufferPerObject.WorldMatrix = worldMatrix;
+            _immediateConstantBufferPerObject.WorldMatrix.Transpose();
+            _immediateConstantBufferPerObject.ViewMatrix = viewMatrix;
+            _immediateConstantBufferPerObject.ViewMatrix.Transpose();
+            _immediateConstantBufferPerObject.ViewProjectionMatrix = viewProjectionMatrix;
+            _immediateConstantBufferPerObject.ViewProjectionMatrix.Transpose();
+            _immediateConstantBufferPerObject.Material = material;
+            _immediateConstantBufferPerObject.UseDisplacementMap = 1;
+
+            _immediateObjectConstantBuffer.UpdateValue(_immediateContext, _immediateConstantBufferPerObject);
+
+            SetImmediateResources(texture);
+
+            _immediateContext.DrawIndexed(indexCount, 0, 0);
+        }
+
+        private void SetDeferredResources(int threadNumber, Texture texture)
+        {
+            if (_deferredDiffuseResources[threadNumber] != texture.TextureData)
+            {
+                _deferredContexts[threadNumber].PixelShader.SetShaderResource(0, texture.TextureData);
+                _deferredDiffuseResources[threadNumber] = texture.TextureData;
+            }
+
+            if (_deferredNormalResources[threadNumber] != texture.NormalMapData)
+            {
+                _deferredContexts[threadNumber].PixelShader.SetShaderResource(1, texture.NormalMapData);
+                _deferredNormalResources[threadNumber] = texture.NormalMapData;
+            }
+
+            if (_deferredSpecularResources[threadNumber] != texture.SpecularMapData)
+            {
+                _deferredContexts[threadNumber].PixelShader.SetShaderResource(2, texture.SpecularMapData);
+                _deferredSpecularResources[threadNumber] = texture.SpecularMapData;
+            }
+
+            if (_deferredDisplacementResources[threadNumber] != texture.DisplacementMapData)
+            {
+                _deferredContexts[threadNumber].DomainShader.SetShaderResource(0, texture.DisplacementMapData);
+                _deferredDisplacementResources[threadNumber] = texture.DisplacementMapData;
+            }
+        }
+
+        private void SetImmediateResources(Texture texture)
+        {
+            if (_immediateDiffuseResource != texture.TextureData)
+            {
+                _immediateContext.PixelShader.SetShaderResource(0, texture.TextureData);
+                _immediateDiffuseResource = texture.TextureData;
+            }
+
+            if (_immediateNormalResource != texture.NormalMapData)
+            {
+                _immediateContext.PixelShader.SetShaderResource(1, texture.NormalMapData);
+                _immediateNormalResource = texture.NormalMapData;
+            }
+
+            if (_immediateSpecularResource != texture.SpecularMapData)
+            {
+                _immediateContext.PixelShader.SetShaderResource(2, texture.SpecularMapData);
+                _immediateSpecularResource = texture.SpecularMapData;
+            }
+
+            if (_immediateDisplacementResource != texture.DisplacementMapData)
+            {
+                _immediateContext.DomainShader.SetShaderResource(0, texture.DisplacementMapData);
+                _immediateDisplacementResource = texture.DisplacementMapData;
+            }
+        }
+
+        public void UpdateFrameConstantBuffers(ICamera camera)
         {
             _constantBufferPerFrame.CameraPosition = camera.EyeAt;
             _frameConstantBuffer.UpdateValue(_immediateContext, _constantBufferPerFrame);
+            ResetResourceCache();
 
             for (int i=0; i< _deferredContexts.Length; i++)
             {
@@ -212,7 +317,23 @@ namespace DungeonHack.DirectX
             }
         }
 
-        public void UpdateLightsFrameConstantBuffers(DirectionalLight[] directionalLight, PointLight[] pointLight, Spotlight[] spotLight)
+        private void ResetResourceCache()
+        {
+            _immediateDiffuseResource = null;
+            _immediateNormalResource = null;
+            _immediateSpecularResource = null;
+            _immediateDisplacementResource = null;
+
+            for (int i = 0; i < _deferredContexts.Length; i++)
+            {
+                _deferredDiffuseResources[i] = null;
+                _deferredNormalResources[i] = null;
+                _deferredSpecularResources[i] = null;
+                _deferredDisplacementResources[i] = null;
+            }
+        }
+
+        public void UpdateLightsFrameConstantBuffers(DirectionalLight[] directionalLight, DungeonHack.Lights.PointLight[] pointLight, Spotlight[] spotLight)
         {
             _constantBufferPerFrame.DirectionalLight = directionalLight;
             _constantBufferPerFrame.PointLight = pointLight;
@@ -220,6 +341,7 @@ namespace DungeonHack.DirectX
             _constantBufferPerFrame.FogStart = ConfigManager.FogStart;
             _constantBufferPerFrame.FogEnd = ConfigManager.FogEnd;
             _constantBufferPerFrame.UseNormalMap = ConfigManager.UseNormalMap;
+            _constantBufferPerFrame.FogEnabled = ConfigManager.FogEnabled;
         }
 
         public void Dispose()
@@ -233,11 +355,38 @@ namespace DungeonHack.DirectX
             if (_normalMapSamplerState != null)
                 _normalMapSamplerState.Dispose();
 
+            if (_specularMapSamplerState != null)
+                _specularMapSamplerState.Dispose();
+
+            if (_displacementSamplerState != null)
+                _displacementSamplerState.Dispose();
+
+            if (_vertexShader != null)
+                _vertexShader.Dispose();
+
+            if (_pixelShader != null)
+                _pixelShader.Dispose();
+
+            if (_hullShader != null)
+                _hullShader.Dispose();
+
+            if (_domainShader != null)
+                _domainShader.Dispose();
+
             if (_frameConstantBuffer != null)
                 _frameConstantBuffer.Dispose();
 
-            if (_objectConstantBuffer != null)
-                _objectConstantBuffer.Dispose();
+            if (_immediateObjectConstantBuffer != null)
+                _immediateObjectConstantBuffer.Dispose();
+
+            if (_deferredObjectConstantBuffers != null)
+            {
+                for (int i = 0; i < _deferredObjectConstantBuffers.Length; i++)
+                {
+                    if (_deferredObjectConstantBuffers[i] != null)
+                        _deferredObjectConstantBuffers[i].Dispose();
+                }
+            }
         }
 
      }

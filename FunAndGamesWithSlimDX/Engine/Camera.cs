@@ -7,7 +7,7 @@ using DungeonHack.Engine;
 
 namespace FunAndGamesWithSharpDX.Engine
 {
-    public class Camera
+    public class Camera : ICamera
     {
         private Vector3 _eyeAt;
         private Vector3 _lookAt;
@@ -34,7 +34,7 @@ namespace FunAndGamesWithSharpDX.Engine
             {
                 var eyepos = _eyeAt;
                 eyepos.Y += _topdownHeight;
-                
+
                 return eyepos;
             }
         }
@@ -79,27 +79,26 @@ namespace FunAndGamesWithSharpDX.Engine
 
         public Matrix FirstPersonViewMatrix { get; set; }
 
-        public BoundingSphere CameraSphere;
+        public BoundingSphere CameraSphere { get; set; }
 
         private bool _initialPosition = true;
 
-        private Vertex _collidedVertex;
         private float _topdownHeight;
 
         public float FrameTime { get; set; }
 
         public float AspectRatio()
         {
-            return Renderer.Width / (float) Renderer.Height;
+            return Renderer.Width / (float)Renderer.Height;
         }
 
         public Matrix ProjectionMatrix
         {
             get
             {
-                if (!_projectionMatrix.HasValue)
+                //if (!_projectionMatrix.HasValue)
                 {
-                    const float fieldOfView = (float)Math.PI / 4.0f;
+                    float fieldOfView = (float)Math.PI / ConfigManager.FieldOfView;//4.0f;
                     _projectionMatrix = Matrix.PerspectiveFovLH(fieldOfView, AspectRatio(), Renderer.ScreenNear, Renderer.ScreenFar);
                 }
 
@@ -126,7 +125,6 @@ namespace FunAndGamesWithSharpDX.Engine
 
         public ICollisionDetector CollisionDetector { get; set; }
         private bool _wallClip = true;
-        private Vector3 LastEyeAtWithNoCollision;
 
         public Camera()
         {
@@ -153,13 +151,15 @@ namespace FunAndGamesWithSharpDX.Engine
             _topdownHeight = 1750.0f;
         }
 
-        internal void ToggleTopDownView()
+        public void ToggleTopDownView()
         {
             _topdown = !_topdown;
         }
 
         public void SetPosition(float x, float y, float z)
         {
+            var direction = Vector3.Normalize(_lookAt - _eyeAt);
+
             if (_initialPosition)
             {
                 _startingEyeAt.X = x;
@@ -172,6 +172,8 @@ namespace FunAndGamesWithSharpDX.Engine
             _eyeAt.X = x;
             _eyeAt.Y = y;
             _eyeAt.Z = z;
+
+            _lookAt = _eyeAt + direction;
         }
 
         public Vector3 GetPosition()
@@ -203,11 +205,6 @@ namespace FunAndGamesWithSharpDX.Engine
             MoveRight(moveState, direction, invertedNormal);
             MoveUp(moveState, direction, invertedNormal);
             MoveDown(moveState, direction, invertedNormal);
-
-            if (RestrictMovementPlaneXZ)
-            {
-                _eyeAt.Y = _startingEyeAt.Y;
-            }
         }
 
         private void MoveRight(MoveState moveState, Vector3 direction, Vector3[] normals)
@@ -278,7 +275,7 @@ namespace FunAndGamesWithSharpDX.Engine
                 }
             }
 
-            return direction - invertedNormal; 
+            return direction - invertedNormal;
         }
 
         private void MoveLeft(MoveState moveState, Vector3 direction, Vector3[] normals)
@@ -473,7 +470,7 @@ namespace FunAndGamesWithSharpDX.Engine
                     _downSpeed = FrameTime * _maxDownAcceleration;
                 }
 
-                direction = _up;
+                direction = -_up;
                 direction = Vector3.Normalize(direction);
 
                 if (normals.Length > 0)
@@ -484,7 +481,7 @@ namespace FunAndGamesWithSharpDX.Engine
                 _eyeAt += direction * _downSpeed;
                 _lookAt += direction * _downSpeed;
             }
-            else if (!moveState.MoveUp)
+            else if (!moveState.MoveDown)
             {
                 _downSpeed -= FrameTime * _deAcceleration;
 
@@ -493,7 +490,7 @@ namespace FunAndGamesWithSharpDX.Engine
                     _downSpeed = 0.0f;
                 }
 
-                direction = _up;
+                direction = -_up;
                 direction = Vector3.Normalize(direction);
 
                 if (normals.Length > 0)
@@ -545,14 +542,14 @@ namespace FunAndGamesWithSharpDX.Engine
             matRotAxis = Matrix.RotationAxis(rotAxis, relativeY / -RotationSpeed);
             direction = Vector3.TransformCoordinate(direction, matRotAxis * matRotY);
             _up = Vector3.TransformCoordinate(_up, matRotAxis * matRotY);
-            
+
             _lookAt = direction + _eyeAt;
             _lookAt.Y = Height * 2;
         }
 
         public void DecreaseTopdownviewHeight()
         {
-             _topdownHeight -= 50.0f;
+            _topdownHeight -= 50.0f;
 
             if (_topdownHeight <= 50.0f)
                 _topdownHeight = 50.0f;
@@ -565,9 +562,9 @@ namespace FunAndGamesWithSharpDX.Engine
 
         public void Render()
         {
-            CameraSphere = BoundingSphere.FromPoints(new Vector3[] { _eyeAt });
-
-            CameraSphere.Radius = 10.0f;
+            var camSphere = BoundingSphere.FromPoints(new Vector3[] { _eyeAt });
+            camSphere.Radius = 10.0f;
+            CameraSphere = camSphere;
 
             if (_topdown)
             {
@@ -582,21 +579,5 @@ namespace FunAndGamesWithSharpDX.Engine
 
             ViewProjectionMatrix = FirstPersonViewMatrix * ProjectionMatrix;
         }
-    }
-
-    public class MoveState
-    {
-        public bool Stop { get; set; }
-        public bool MoveForward { get; set; }
-        public bool MoveBackward { get; set; }
-        public bool MoveLeft { get; set; }
-        public bool MoveRight { get; set; }
-        public bool RotateLeft { get; set; }
-        public bool RotateRight { get; set; }
-        public bool MoveUp { get; set; }
-        public bool MoveDown { get; set; }
-        public bool IncreaseSpeed { get; set; }
-        public bool DecreaseSpeed { get; set; }
-        public bool ResetPosition { get; set; }
     }
 }

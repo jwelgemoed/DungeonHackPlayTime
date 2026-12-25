@@ -2,29 +2,29 @@
 using DungeonHack.Lights;
 using DungeonHack.Renderers;
 using SharpDX;
-using System;
 
 namespace DungeonHack.Entities.Projectiles
 {
-    public class BallOfLight : Projectile, IDisposable
+    public sealed class BallOfLight : Projectile
     {
         private PointLight _pointLight;
-        private Polygon _polygon;
-        private PolygonRenderer _renderer;
-        private FunAndGamesWithSharpDX.Entities.Console _console;
+        private readonly Polygon _polygon;
+        private readonly PolygonRenderer _renderer;
+        private readonly FunAndGamesWithSharpDX.Entities.Console _console;
 
-        public BallOfLight(PolygonBuilder _builder, PolygonRenderer renderer, Vector3 initialPosition, Vector3 direction, float speed, float radius, FunAndGamesWithSharpDX.Entities.Console console) : base(initialPosition,
+        public BallOfLight(PolygonBuilder builder, PolygonRenderer renderer, Vector3 initialPosition, Vector3 direction, float speed, float radius, FunAndGamesWithSharpDX.Entities.Console console) : base(initialPosition,
             direction, speed, radius)
         {
-            _polygon = _builder.New()
+            _polygon = builder.New()
                             .CreateFromModel("cat2.obj-model.txt")
+                            //.CreateFromModel("F-35_Lightning_II.obj-model.txt")
                             //.CreateFromModel("only_quad_sphere.obj-model.txt")
                             .SetPosition(initialPosition.X, initialPosition.Y, initialPosition.Z)
                             .SetType(PolygonType.Other)
                             .SetTextureIndex(1)
                             .SetMaterialIndex(0)
-                            .SetScaling(0.0001f, 0.0001f, 0.0001f)
-                            .WithTransformToWorld()
+                            //.SetScaling(0.0001f, 0.0001f, 0.0001f)
+                            //.WithTransformToWorld()
                             .Build();
 
             _console = console;
@@ -41,57 +41,41 @@ namespace DungeonHack.Entities.Projectiles
             _pointLight = new PointLight
             {
                 Diffuse = new Color4(0.0f, 15.0f, 0.0f, 1.0f),
-                Ambient = new Color(0.0f, 0.1f, 0.0f, 0.1f),
-                Specular = new Color4(0.1f, 5.1f, 0.1f, 0.1f),
-                Position = _position,
+                Ambient = new Color(0.0f, 0.0f, 0.1f, 0.1f),
+                Specular = new Color4(0.1f, 0.5f, 0.1f, 0.1f),
+                Position = Position,
                 Range = 256.0f,
                 Attentuation = new Vector3(0.0f, 0.1f, 0.0f)
             };
 
-            _polygon.TranslationMatrix = Matrix.Translation(_position);
+            _polygon.TranslationMatrix = Matrix.Translation(Position);
             _polygon.WorldMatrix = _polygon.ScaleMatrix * _polygon.RotationMatrix;
             _polygon.WorldMatrix = _polygon.WorldMatrix * _polygon.TranslationMatrix;
-
+            
             int counter = 0;
             _renderer.Render(0, _polygon, ref counter);
 
             LightEngine.AddPointLight(_pointLight);
         }
 
-        #region IDisposable Support
-        private bool disposedValue = false; // To detect redundant calls
+        private bool _disposedValue; 
 
-        protected virtual void Dispose(bool disposing)
+        private void Dispose(bool disposing)
         {
-            if (!disposedValue)
+            if (_disposedValue) 
+                return;
+            
+            if (disposing)
             {
-                if (disposing)
-                {
-                    // TODO: dispose managed state (managed objects).
-                }
-
-                // TODO: free unmanaged resources (unmanaged objects) and override a finalizer below.
-                // TODO: set large fields to null.
-
-                disposedValue = true;
+                _polygon.Dispose();
             }
+
+            _disposedValue = true;
         }
 
-        // TODO: override a finalizer only if Dispose(bool disposing) above has code to free unmanaged resources.
-        // ~BallOfLight()
-        // {
-        //   // Do not change this code. Put cleanup code in Dispose(bool disposing) above.
-        //   Dispose(false);
-        // }
-
-        // This code added to correctly implement the disposable pattern.
-        public void Dispose()
+        public override void Dispose()
         {
-            // Do not change this code. Put cleanup code in Dispose(bool disposing) above.
             Dispose(true);
-            // TODO: uncomment the following line if the finalizer is overridden above.
-            // GC.SuppressFinalize(this);
         }
-        #endregion
     }
 }
