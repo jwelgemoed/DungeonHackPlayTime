@@ -35,7 +35,7 @@ dotnet build .\MazeEditor\MazeEditor.csproj -c Release /property:GenerateFullPat
 
 ## Current Build/Runtime Status
 
-All 12 projects in `DungeonHackPlayTime.sln` build in Debug with Visual Studio MSBuild after a package restore: DungeonHack, MeshCreator, MapEditor, Geometry, GameData, Poly2Tri, MazeEditor, Conway, WorldEditor, Caster, DoomCast, EyeOfTheBeholder. `DoomCast` and `EyeOfTheBeholder` target `net8.0` (they use ranges, `required` members and `ReadExactly`, which `net48` cannot compile). Release builds were only verified for `MazeEditor`/`DungeonHack` earlier.
+All 12 projects in `DungeonHackPlayTime.sln` build in both Debug and Release with Visual Studio MSBuild after a package restore: DungeonHack, MeshCreator, MapEditor, Geometry, GameData, Poly2Tri, MazeEditor, Conway, WorldEditor, Caster, DoomCast, EyeOfTheBeholder. `DoomCast` and `EyeOfTheBeholder` target `net8.0` (they use ranges, `required` members and `ReadExactly`, which `net48` cannot compile). Dead code still references `Sprite.hlsl` (`SpriteShader`, never instantiated; only `Sprite.fx` exists). `log4net` in MapEditor is now 3.6.0 (fixes the Dependabot alerts) and is listed in `packages.config`.
 
 `MapEditor` previously referenced SharpDX and AssimpNet from `..\..\nugetrepositories` (outside the repo); it now uses `..\packages` like the other projects. `DungeonHack` now writes to `bin\Debug`/`bin\Release` instead of `..\..\build`.
 
