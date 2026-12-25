@@ -23,7 +23,7 @@ namespace FunAndGamesWithSharpDX.DirectX
 
         public void LoadTexture(string fileName, Assembly resourceAssembly = null)
         {
-            TextureData = LoadShaderResourceView(fileName, resourceAssembly);        
+            TextureData = LoadShaderResourceView(fileName, resourceAssembly, true);        
         }
 
         public void LoadNormalMap(string fileName, Assembly resourceAssembly = null)
@@ -41,7 +41,7 @@ namespace FunAndGamesWithSharpDX.DirectX
             SpecularMapData = LoadShaderResourceView(fileName, resourceAssembly);
         }
 
-        private ShaderResourceView LoadShaderResourceView(string fileName, Assembly resourceAssembly = null)
+        private ShaderResourceView LoadShaderResourceView(string fileName, Assembly resourceAssembly = null, bool srgb = false)
         {
             BitmapSource bitmapResource;
 
@@ -49,7 +49,7 @@ namespace FunAndGamesWithSharpDX.DirectX
             {
                 bitmapResource = TextureLoader.LoadBitmap(new SharpDX.WIC.ImagingFactory2(), fileName);
                 BitmapSource = bitmapResource;
-                var texture = TextureLoader.CreateTexture2DFromBitmap(_device, bitmapResource);
+                var texture = TextureLoader.CreateTexture2DFromBitmap(_device, bitmapResource, srgb);
                 return new ShaderResourceView(_device, texture);
             }
             else
@@ -58,7 +58,7 @@ namespace FunAndGamesWithSharpDX.DirectX
                 {
                     bitmapResource = TextureLoader.LoadBitmap(new SharpDX.WIC.ImagingFactory2(), resourceStream);
                     BitmapSource = bitmapResource;
-                    var texture = TextureLoader.CreateTexture2DFromBitmap(_device, bitmapResource);
+                    var texture = TextureLoader.CreateTexture2DFromBitmap(_device, bitmapResource, srgb);
                     return new ShaderResourceView(_device, texture);
                 }
             }

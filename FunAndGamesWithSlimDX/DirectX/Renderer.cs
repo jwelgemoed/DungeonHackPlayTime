@@ -260,7 +260,13 @@ namespace FunAndGamesWithSharpDX.DirectX
         private RenderTargetView CreateRenderTarget()
         {
             using (var resource = Resource.FromSwapChain<Texture2D>(SwapChain, 0))
-                return new RenderTargetView(Device, resource);
+                // UNorm swap-chain buffer viewed as sRGB: shaders output linear, hardware encodes to sRGB.
+                return new RenderTargetView(Device, resource, new RenderTargetViewDescription
+                {
+                    Format = Format.R8G8B8A8_UNorm_SRgb,
+                    Dimension = RenderTargetViewDimension.Texture2D,
+                    Texture2D = { MipSlice = 0 }
+                });
         }
 
         private DepthStencilView CreatDepthStencil()

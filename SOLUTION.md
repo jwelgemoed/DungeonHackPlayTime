@@ -134,6 +134,13 @@ Improvement points:
 - Consider replacing software occlusion with a measured GPU or hierarchical-Z approach, or keep it disabled unless profiling proves value.
 - Clean warnings and dead fields to make real warnings visible.
 
+### Colour pipeline (LightTexture.hlsl)
+
+- Diffuse textures are loaded as `R8G8B8A8_UNorm_SRGB` with CPU-generated full mip chains (averaged in linear space); normal/specular/displacement maps stay linear. Alpha is straight (not premultiplied).
+- The swap-chain buffer stays `R8G8B8A8_UNorm`, but the main render target view is `R8G8B8A8_UNorm_SRGB`, so the shader works in linear space (no manual `rgb*rgb` gamma).
+- `LightShader` uses anisotropic (16x) samplers with unrestricted LOD, bound to explicit slots: PS `s0` diffuse, `s1` normal, `s2` specular, DS `s3` displacement.
+- Normals use a cofactor (inverse-transpose) matrix; tangents are rotated without translation and tangent `w` is the bitangent handedness. Specular exponent is `max(material.Specular.w, 1)` for all light types and ambient is added once per pixel from directional light 0.
+
 ## MazeEditor
 
 Path: `MazeEditor/MazeEditor.csproj`

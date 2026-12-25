@@ -134,16 +134,16 @@ namespace DungeonHack.DirectX
         {
             return new SamplerStateDescription
             {
-                Filter = Filter.MinMagLinearMipPoint,
+                Filter = Filter.Anisotropic,
                 AddressU = TextureAddressMode.Wrap,
                 AddressV = TextureAddressMode.Wrap,
                 AddressW = TextureAddressMode.Wrap,
                 MipLodBias = 0.0f,
-                MaximumAnisotropy = 1,
+                MaximumAnisotropy = 16,
                 ComparisonFunction = Comparison.Always,
                 BorderColor = Colors.Black,
                 MinimumLod = 0,
-                MaximumLod = 0
+                MaximumLod = float.MaxValue
             };
         }
 
@@ -159,10 +159,11 @@ namespace DungeonHack.DirectX
             _immediateContext.PixelShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
             _immediateContext.PixelShader.SetSampler(0, _samplerState);
             _immediateContext.PixelShader.SetSampler(1, _normalMapSamplerState);
+            _immediateContext.PixelShader.SetSampler(2, _specularMapSamplerState);
 
             _immediateContext.DomainShader.SetConstantBuffer(0, _immediateObjectConstantBuffer.Buffer);
             _immediateContext.DomainShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
-            _immediateContext.DomainShader.SetSampler(0, _displacementSamplerState);
+            _immediateContext.DomainShader.SetSampler(3, _displacementSamplerState);
 
             _immediateContext.HullShader.SetConstantBuffer(0, _immediateObjectConstantBuffer.Buffer);
             _immediateContext.HullShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
@@ -185,9 +186,10 @@ namespace DungeonHack.DirectX
                 _deferredContexts[i].PixelShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
                 _deferredContexts[i].PixelShader.SetSampler(0, _samplerState);
                 _deferredContexts[i].PixelShader.SetSampler(1, _normalMapSamplerState);
+                _deferredContexts[i].PixelShader.SetSampler(2, _specularMapSamplerState);
                 _deferredContexts[i].DomainShader.SetConstantBuffer(0, _deferredObjectConstantBuffers[i].Buffer);
                 _deferredContexts[i].DomainShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
-                _deferredContexts[i].DomainShader.SetSampler(0, _displacementSamplerState);
+                _deferredContexts[i].DomainShader.SetSampler(3, _displacementSamplerState);
                 _deferredContexts[i].HullShader.SetConstantBuffer(0, _deferredObjectConstantBuffers[i].Buffer);
                 _deferredContexts[i].HullShader.SetConstantBuffer(1, _frameConstantBuffer.Buffer);
                 _deferredContexts[i].VertexShader.Set(vertexShader);

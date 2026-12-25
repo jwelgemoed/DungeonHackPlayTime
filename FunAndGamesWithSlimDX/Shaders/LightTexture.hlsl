@@ -45,19 +45,22 @@ struct Material {
 // from a directional light.  We need to output the terms separately because
 // later we will modify the individual terms.
 //---------------------------------------------------------------------------------------
+// Material specular power lives in Specular.w; clamped so tiny values do not turn into a flat glow.
+float SpecularPower(Material mat)
+{
+	return max(mat.Specular.w, 1.0f);
+}
+
 void ComputeDirectionalLight(Material mat, DirectionalLight L, float3 normal, float3 toEye,
 	out float4 ambient, out float4 diffuse, out float4 spec)
 {
 	// Initialize outputs.
-	ambient = L.Ambient;
+	ambient = float4(0.0f, 0.0f, 0.0f, 0.0f);
 	diffuse = float4(0.0f, 0.0f, 0.0f, 0.0f);
 	spec = float4(0.0f, 0.0f, 0.0f, 0.0f);
 
 	// The light vector aims opposite the direction the light rays travel.
 	float3 lightVec = -L.Direction;
-
-	// Add ambient term.
-	ambient = mat.Ambient * L.Ambient;
 
 	// Add diffuse and specular term, provided the surface is in 
 	// the line of site of the light.
@@ -69,7 +72,7 @@ void ComputeDirectionalLight(Material mat, DirectionalLight L, float3 normal, fl
 	if (diffuseFactor > 0.0f)
 	{
 		float3 v = reflect(-lightVec, normal);
-		float specFactor = pow(max(dot(v, toEye), 0.0f), mat.Specular.w);
+		float specFactor = pow(max(dot(v, toEye), 0.0f), SpecularPower(mat));
 
 		diffuse = diffuseFactor * mat.Diffuse * L.Diffuse;
 		spec = specFactor * mat.Specular * L.Specular;
@@ -81,7 +84,7 @@ void ComputeDirectionalLight(Material mat, DirectionalLight L, float3 normal, fl
 // from a point light.  We need to output the terms separately because
 // later we will modify the individual terms.
 //---------------------------------------------------------------------------------------
-void ComputePointLight(float4 specIntensity, Material mat, PointLight L, float3 pos, float3 normal, float3 toEye,
+void ComputePointLight(float4 specIntensity, float specPower, Material mat, PointLight L, float3 pos, float3 normal, float3 toEye,
 	out float4 ambient, out float4 diffuse, out float4 spec)
 {
 	// Initialize outputs.
@@ -103,9 +106,6 @@ void ComputePointLight(float4 specIntensity, Material mat, PointLight L, float3 
 	// Normalize the light vector.
 	lightVec /= d;
 
-	// Ambient term.
-	ambient = mat.Ambient * L.Ambient;
-
 	// Add diffuse and specular term, provided the surface is in 
 	// the line of site of the light.
 	float diffuseFactor = dot(lightVec, normal);
@@ -119,7 +119,7 @@ void ComputePointLight(float4 specIntensity, Material mat, PointLight L, float3 
 		// Determine the amount of specular light based on the reflection vector, viewing direction, and specular power.
 		//specular = pow(saturate(dot(reflection, input.viewDirection)), specularPower);
 		//float specFactor = pow(max(dot(v, toEye), 0.0f), mat.Specular.w);
-		float specFactor = pow(saturate(dot(v, toEye)), L.Specular);
+		float specFactor = pow(saturate(dot(v, toEye)), specPower);
 
 		diffuse = diffuseFactor * mat.Diffuse * L.Diffuse;
 		//spec = specFactor * mat.Specular * L.Specular;
@@ -139,7 +139,7 @@ void ComputePointLight(float4 specIntensity, Material mat, PointLight L, float3 
 // from a spotlight.  We need to output the terms separately because
 // later we will modify the individual terms.
 //---------------------------------------------------------------------------------------
-void ComputeSpotLight(float4 specIntensity, Material mat, SpotLight L, float3 pos, float3 normal, float3 toEye,
+void ComputeSpotLight(float4 specIntensity, float specPower, Material mat, SpotLight L, float3 pos, float3 normal, float3 toEye,
 	out float4 ambient, out float4 diffuse, out float4 spec)
 {
 	// Initialize outputs.
@@ -160,9 +160,6 @@ void ComputeSpotLight(float4 specIntensity, Material mat, SpotLight L, float3 po
 	// Normalize the light vector.
 	lightVec /= d;
 
-	// Ambient term.
-	ambient = mat.Ambient * L.Ambient;
-
 	// Add diffuse and specular term, provided the surface is in 
 	// the line of site of the light.
 
@@ -174,7 +171,7 @@ void ComputeSpotLight(float4 specIntensity, Material mat, SpotLight L, float3 po
 	{
 		float3 v = reflect(-lightVec, normal);
 		//float specFactor = pow(max(dot(v, toEye), 0.0f), mat.Specular.w);
-		float specFactor = pow(saturate(dot(v, toEye)), L.Specular);
+		float specFactor = pow(saturate(dot(v, toEye)), specPower);
 
 		diffuse = diffuseFactor * mat.Diffuse * L.Diffuse;
 		//spec = specFactor * mat.Specular * L.Specular;
@@ -187,7 +184,6 @@ void ComputeSpotLight(float4 specIntensity, Material mat, SpotLight L, float3 po
 	// Scale by spotlight factor and attenuate.
 	float att = spot / dot(L.Attentuation, float3(1.0f, d, d*d));
 
-	ambient *= spot;
 	diffuse *= att;
 	spec *= att;
 }
@@ -195,14 +191,14 @@ void ComputeSpotLight(float4 specIntensity, Material mat, SpotLight L, float3 po
 //--------------------------------------------------------------------- 
 // Transforms a normal map sample to world space. 
 //--------------------------------------------------------------------- 
-float3 NormalSampleToWorldSpace(float3 normalMapSample, float3 unitNormalW, float3 tangentW) 
+float3 NormalSampleToWorldSpace(float3 normalMapSample, float3 unitNormalW, float4 tangentW) 
 { 
 	// Uncompress each component from [0,1] to [-1,1]. 
 	float3 normalT = 2.0f* normalMapSample - 1.0f; 
 	// Build orthonormal basis. 
 	float3 N = unitNormalW; 
-	float3 T = normalize( tangentW - dot( tangentW, N)* N); 
-	float3 B = cross( N, T); 
+	float3 T = normalize( tangentW.xyz - dot( tangentW.xyz, N)* N); 
+	float3 B = cross( N, T) * tangentW.w; 
 	float3x3 TBN = float3x3( T, B, N); 
 	// Transform from tangent space to world space. 
 	float3 bumpedNormalW = mul( normalT, TBN);
@@ -236,19 +232,16 @@ cbuffer cbPerFrame : register(b1)
 	float pad;
 };
 
+// Diffuse is bound as an *_SRGB view, so Sample() returns linear values.
 Texture2D shaderTexture;
 Texture2D normalMap;
 Texture2D specularMap;
 Texture2D displacementMap;
 
-SamplerState SampleType;
-
-SamplerState samLinear 
-{ 
-	Filter = MIN_MAG_MIP_LINEAR; 
-	AddressU = WRAP; 
-	AddressV = WRAP; 
-};
+SamplerState gDiffuseSampler : register(s0);
+SamplerState gNormalSampler : register(s1);
+SamplerState gSpecularSampler : register(s2);
+SamplerState gDisplacementSampler : register(s3);
 
 struct VertexInputType
 {
@@ -290,10 +283,15 @@ VertexOutputType LightVertexShader(VertexInputType input)
 	// Store the input color for the pixel shader to use.
 	output.tex = input.tex;
 
-	output.normal = mul(input.normal, (float3x3) worldMatrix);
-	output.normal = normalize(output.normal);
+	// Normal matrix = cofactor matrix of the upper 3x3 (inverse-transpose up to a scale),
+	// so non-uniform scaling does not skew normals. Sign of the determinant keeps mirrored transforms correct.
+	float3x3 w3 = (float3x3) worldMatrix;
+	float3x3 cofactor = float3x3(cross(w3[1], w3[2]), cross(w3[2], w3[0]), cross(w3[0], w3[1]));
+	float detSign = sign(dot(w3[0], cofactor[0]));
+	output.normal = normalize(mul(input.normal, cofactor) * (detSign == 0.0f ? 1.0f : detSign));
 
-	output.tangent = mul(input.tangent, worldMatrix);
+	// Tangent is a direction: rotate/scale only (no translation); keep handedness in w.
+	output.tangent = float4(normalize(mul(input.tangent.xyz, w3)), input.tangent.w);
 
 	// Calculate the position of the vertex in the world.
 	//output.worldPosition = mul(input.position, worldMatrix);
@@ -417,7 +415,7 @@ DomainOut DS(PatchTess patchTess,
 	if (useDisplacementMap)
 	{
 		// Sample height map 
-		float h = displacementMap.SampleLevel(samLinear, dout.tex, mipLevel).r; 
+		float h = displacementMap.SampleLevel(gDisplacementSampler, dout.tex, mipLevel).r; 
 		
 		// Offset vertex along normal. 
 		float heightScale = 1.1f;
@@ -447,8 +445,7 @@ float4 LightPixelShader(DomainOut input) : SV_TARGET
 	input.normal = normalize(input.normal);
 
 	// Sample the pixel color from the texture using the sampler at this texture coordinate location.
-	textureColor = shaderTexture.Sample(SampleType, input.tex);
-	textureColor = float4(textureColor.rgb * textureColor.rgb, textureColor.a);
+	textureColor = shaderTexture.Sample(gDiffuseSampler, input.tex);
 	float originalAlphaValue = textureColor.a;
 
 	//textureColor.a = blendAmount;
@@ -457,15 +454,16 @@ float4 LightPixelShader(DomainOut input) : SV_TARGET
 
 	if (useNormalMap)
 	{
-		float3 normalMapSample = normalMap.Sample(samLinear, input.tex).rgb;
+		float3 normalMapSample = normalMap.Sample(gNormalSampler, input.tex).rgb;
 		bumpedNormalW = NormalSampleToWorldSpace(normalMapSample, input.normal, input.tangent);
 	}
 
-	float4 ambient = float4(0.0f, 0.0f, 0.0f, 0.0f);
+	// Ambient is applied once per pixel (not once per light).
+	float4 ambient = material.Ambient * gDirLight[0].Ambient;
 	float4 diffuse = float4(0.0f, 0.0f, 0.0f, 0.0f);
 	float4 specular = float4(0.0f, 0.0f, 0.0f, 0.0f);
 
-	float4 specIntensity = specularMap.Sample(samLinear, input.tex);
+	float4 specIntensity = specularMap.Sample(gSpecularSampler, input.tex);
 
 	float4 A, D, S;
 
@@ -473,25 +471,22 @@ float4 LightPixelShader(DomainOut input) : SV_TARGET
 	{
 		ComputeDirectionalLight(material, gDirLight[i], bumpedNormalW, input.viewDirection, A, D, S);
 
-		ambient += A;
 		diffuse += D;
 		specular += S;
 	}
 
 	for (uint i = 0; i < NUM_POINT_LIGHTS; i++)
 	{
-		ComputePointLight(specIntensity, material, gPointLight[i], input.worldPosition, bumpedNormalW, input.viewDirection, A, D, S);
+		ComputePointLight(specIntensity, SpecularPower(material), material, gPointLight[i], input.worldPosition, bumpedNormalW, input.viewDirection, A, D, S);
 
-		ambient += A;
 		diffuse += D;
 		specular += S;
 	}
 
 	for (uint i = 0; i < NUM_SPOT_LIGHTS; i++)
 	{
-		ComputeSpotLight(specIntensity, material, gSpotLight[i], input.worldPosition, bumpedNormalW, input.viewDirection, A, D, S);
+		ComputeSpotLight(specIntensity, SpecularPower(material), material, gSpotLight[i], input.worldPosition, bumpedNormalW, input.viewDirection, A, D, S);
 
-		ambient += A;
 		diffuse += D;
 		specular += S;
 	}
